@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label'
 import { SplitText } from '@/components/reactbits/SplitText'
 import { Reveal } from '@/components/Reveal'
 import { PILOT_STEPS } from '@/data/content'
+import { API_BASE, ApiRequestError, api } from '@/lib/api'
 
 interface FormState {
   name: string
@@ -25,6 +26,7 @@ function PilotDialog() {
   const [form, setForm] = useState<FormState>({ name: '', company: '', email: '', bottleneck: '' })
   const [errors, setErrors] = useState<Errors>({})
   const [status, setStatus] = useState<'idle' | 'sending' | 'done'>('idle')
+  const [submitError, setSubmitError] = useState<string | null>(null)
 
   const validate = (): boolean => {
     const next: Errors = {}
@@ -40,7 +42,26 @@ function PilotDialog() {
     e.preventDefault()
     if (!validate()) return
     setStatus('sending')
-    // Frontend-only pilot intake: persisted locally, no fake network call.
+    setSubmitError(null)
+    if (API_BASE) {
+      // Backend mode: persist server-side via the deployed API.
+      api
+        .submitPilotRequest({
+          name: form.name.trim(),
+          company: form.company.trim(),
+          email: form.email.trim(),
+          teamSize: '',
+          stack: [],
+          notes: form.bottleneck.trim(),
+        })
+        .then(() => setStatus('done'))
+        .catch((err: unknown) => {
+          setStatus('idle')
+          setSubmitError(err instanceof ApiRequestError ? err.message : 'Could not reach the server. Please try again.')
+        })
+      return
+    }
+    // Local mode: persisted in the browser, no fake network call.
     window.setTimeout(() => {
       try {
         const existing = JSON.parse(localStorage.getItem('nexusos-pilot-requests') ?? '[]')
@@ -161,6 +182,12 @@ function PilotDialog() {
                 )}
               </div>
             </div>
+
+            {submitError && (
+              <p className="mt-4 text-[12.5px] text-destructive" role="alert">
+                {submitError}
+              </p>
+            )}
 
             <Button
               type="submit"
