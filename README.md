@@ -27,6 +27,7 @@ featuring **fully working in-browser demos**: a universal Data Studio
 - [What's inside](#-whats-inside)
 - [The Data Studio — try it](#-the-data-studio--try-it)
 - [Operations & dashboard — the closed loop](#️-operations--dashboard--the-closed-loop)
+- [Live backend](#-live-backend)
 - [Quick start](#-quick-start)
 - [How the scroll engine works](#-how-the-scroll-engine-works)
 - [Project structure](#-project-structure)
@@ -54,6 +55,20 @@ Scroll it. Every section is choreographed — and the **Studio** section in the 
 | **Data Studio** | Universal data intake — CSV, Excel, JSON, TSV from any domain — with profiling, quarantine and charting |
 | **Operations** | Working procurement loop: create → approve → receive POs, inventory updates in the same transaction |
 | **Dashboard** | Live charts from your transactions, threshold alerts, one-click auto-reorder, management report export |
+
+## 🌐 Live backend
+
+The site is connected to a real deployed API — not localStorage anymore:
+
+- Each visitor gets an **anonymous workspace** (unguessable UUID, kept in the
+  browser). All operations state — suppliers, products, POs, audit events,
+  alert dismissals — persists server-side and survives reloads and devices
+- The full loop runs through the API: create → approve → receive POs (stock
+  updates atomically), threshold alerts, auto-reorder with duplicate guards
+- Pilot intake submissions are stored server-side; listing them requires an
+  admin bearer token (never exposed to the frontend)
+- Contract + acceptance cases: [`docs/backend-requirements.md`](docs/backend-requirements.md).
+  Without `VITE_API_BASE_URL` the app falls back to local-only mode
 | **Automation** | Workflow timeline whose spine draws itself as you scroll |
 | **Flaws** | Accordion of the five classic ERP/BI failure modes and their mitigations |
 | **Roadmap & Assessment** | Phase plan with exit criteria; animated score bars |
