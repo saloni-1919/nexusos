@@ -1,127 +1,200 @@
 import { z } from "zod";
-import { createRouter, publicQuery, publicMutation } from "../middleware";
+import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { purchaseOrders, workspaces, products, events, dismissedAlerts } from "@db/schema";
-import { eq, and, desc, lt } from "drizzle-orm";
-
-const MAX_EVENTS = 30;
-
-function nowHHMMSS(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
-}
-
-async function appendEvent(db: any, workspaceId: string, text: string, tone: "info" | "ok" | "warn") {
-  await db.insert(events).values({ workspaceId, at: nowHHMMSS(), text, tone });
-  const kept = await db.select({ pk: events.pk }).from(events).where(eq(events.workspaceId, workspaceId)).orderBy(desc(events.pk)).limit(MAX_EVENTS);
-  if (kept.length === MAX_EVENTS) {
-    const minKeptPk = kept[kept.length - 1].pk;
-    await db.delete(events).where(and(eq(events.workspaceId, workspaceId), lt(events.pk, minKeptPk)));
-  }
-}
-
-function round2(n: number): number {
-  return Math.round(n * 100) / 100;
-}
+import { purchaseOrders, purchaseOrderItems, purchaseRequisitions, purchaseRequisitionItems, goodsReceipts, suppliers, products, inventoryBalances, stockMovements } from "@db/schema";
+import { eq, and, desc, sql } from "drizzle-orm";
+import { createId } from "@paralleldrive/cuid2";
 
 export const orderRouter = createRouter({
-  list: publicQuery.input(z.object({ workspaceId: z.string() })).query(async ({ input }) => {
+  // Purchase Requisitions
+  requisitions: authedQuery.input(z.object({
+    organizationId: z.string(),
+    status: z.enum(["draft", "pending", "approved", "rejected", "converted"]).optional(),
+  })).query(async ({ input }) => {
     const db = getDb();
-    return db.select().from(purchaseOrders).where(eq(purchaseOrders.workspaceId, input.workspaceId)).orderBy(purchaseOrders.id);
+    let query = db.select().from(purchaseRequisitions).where(eq(purchaseRequisitions.organizationId, input.organizationId));
+    const all = await query.orderBy(desc(purchaseRequisitions.createdAt));
+    if (input.status) return all.filter(r => r.status === input.status);
+    return all;
   }),
 
-  get: publicQuery.input(z.object({ workspaceId: z.string(), orderId: z.string() })).query(async ({ input }) => {
-    const db = getDb();
-    const [order] = await db.select().from(purchaseOrders).where(
-      and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, input.orderId))
-    ).limit(1);
-    if (!order) throw new Error("Order not found");
-    return order;
-  }),
-
-  create: publicMutation.input(z.object({
+  createRequisition: authedMutation.input(z.object({
+    prNumber: z.string().min(1),
+    items: z.array(z.object({
+      productId: z.string(),
+      quantity: z.number().positive(),
+      notes: z.string().optional(),
+    })),
+    notes: z.string().optional(),
+    organizationId: z.string(),
     workspaceId: z.string(),
-    supplierId: z.string(),
-    productSku: z.string(),
-    qty: z.number().int().positive(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
-    const [supplier] = await db.select().from(products).where(
-      and(eq(products.workspaceId, input.workspaceId), eq(products.supplierId, input.supplierId))
-    ).limit(1);
-    if (!supplier) throw new Error("Unknown supplier");
-    const [product] = await db.select().from(products).where(
-      and(eq(products.workspaceId, input.workspaceId), eq(products.sku, input.productSku))
-    ).limit(1);
-    if (!product) throw new Error("Unknown product");
-
-    const order = await db.transaction(async (tx) => {
-      const [ws] = await tx.select().from(workspaces).where(eq(workspaces.id, input.workspaceId)).for("update").limit(1);
-      const id = `PO-${ws.nextPoNum}`;
-      const total = round2(input.qty * product.unitCost);
-      await tx.insert(purchaseOrders).values({
-        workspaceId: input.workspaceId,
-        id,
-        supplierId: input.supplierId,
-        productSku: input.productSku,
-        qty: input.qty,
-        status: "pending",
-        createdAt: nowHHMMSS(),
-        total,
+    const id = createId();
+    await db.transaction(async (tx) => {
+      await tx.insert(purchaseRequisitions).values({
+        id, prNumber: input.prNumber, requestedBy: ctx.auth.user!.id,
+        notes: input.notes, organizationId: input.organizationId, workspaceId: input.workspaceId,
       });
-      await tx.update(workspaces).set({ nextPoNum: ws.nextPoNum + 1 }).where(eq(workspaces.id, input.workspaceId));
-      await appendEvent(tx, input.workspaceId, `${id} created — awaiting approval`, "info");
-      const [row] = await tx.select().from(purchaseOrders).where(and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, id))).limit(1);
-      return row;
-    });
-    return order;
-  }),
-
-  approve: publicMutation.input(z.object({ workspaceId: z.string(), orderId: z.string() })).mutation(async ({ input }) => {
-    const db = getDb();
-    const result = await db.transaction(async (tx) => {
-      const [order] = await tx.select().from(purchaseOrders).where(
-        and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, input.orderId))
-      ).for("update").limit(1);
-      if (!order) throw new Error("Order not found");
-      if (order.status !== "pending") throw new Error(`Order is ${order.status}, not pending`);
-      await tx.update(purchaseOrders).set({ status: "approved" }).where(
-        and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, input.orderId))
-      );
-      await appendEvent(tx, input.workspaceId, `${input.orderId} approved`, "ok");
-      return { ...order, status: "approved" as const };
-    });
-    return result;
-  }),
-
-  receive: publicMutation.input(z.object({ workspaceId: z.string(), orderId: z.string() })).mutation(async ({ input }) => {
-    const db = getDb();
-    const result = await db.transaction(async (tx) => {
-      const [order] = await tx.select().from(purchaseOrders).where(
-        and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, input.orderId))
-      ).for("update").limit(1);
-      if (!order) throw new Error("Order not found");
-      if (order.status !== "approved") throw new Error(`Order is ${order.status}, not approved`);
-      const [product] = await tx.select().from(products).where(
-        and(eq(products.workspaceId, input.workspaceId), eq(products.sku, order.productSku))
-      ).for("update").limit(1);
-      if (!product) throw new Error("Product missing");
-      const newStock = product.stock + order.qty;
-      await tx.update(purchaseOrders).set({ status: "received" }).where(
-        and(eq(purchaseOrders.workspaceId, input.workspaceId), eq(purchaseOrders.id, input.orderId))
-      );
-      await tx.update(products).set({ stock: newStock }).where(
-        and(eq(products.workspaceId, input.workspaceId), eq(products.sku, order.productSku))
-      );
-      if (newStock >= product.reorderPoint) {
-        await tx.delete(dismissedAlerts).where(
-          and(eq(dismissedAlerts.workspaceId, input.workspaceId), eq(dismissedAlerts.sku, order.productSku))
-        );
+      for (const item of input.items) {
+        await tx.insert(purchaseRequisitionItems).values({
+          id: createId(), requisitionId: id, productId: item.productId, quantity: String(item.quantity), notes: item.notes,
+        });
       }
-      await appendEvent(tx, input.workspaceId, `${input.orderId} received — ${order.productSku} stock +${order.qty}`, "ok");
-      return { ...order, status: "received" as const };
     });
-    return result;
+    return { id };
+  }),
+
+  approveRequisition: authedMutation.input(z.object({
+    id: z.string(),
+  })).mutation(async ({ input, ctx }) => {
+    const db = getDb();
+    await db.update(purchaseRequisitions).set({ status: "approved" }).where(eq(purchaseRequisitions.id, input.id));
+    return { ok: true };
+  }),
+
+  // Purchase Orders
+  list: authedQuery.input(z.object({
+    organizationId: z.string(),
+    status: z.string().optional(),
+    supplierId: z.string().optional(),
+  })).query(async ({ input }) => {
+    const db = getDb();
+    let all = await db.select().from(purchaseOrders).where(eq(purchaseOrders.organizationId, input.organizationId)).orderBy(desc(purchaseOrders.createdAt));
+    if (input.status) all = all.filter(o => o.status === input.status);
+    if (input.supplierId) all = all.filter(o => o.supplierId === input.supplierId);
+    return all;
+  }),
+
+  get: authedQuery.input(z.object({
+    id: z.string(),
+  })).query(async ({ input }) => {
+    const db = getDb();
+    const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.id)).limit(1);
+    if (!order) throw new Error("Order not found");
+    const items = await db.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, input.id));
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, order.supplierId)).limit(1);
+    return { order, items, supplier };
+  }),
+
+  create: authedMutation.input(z.object({
+    poNumber: z.string().min(1),
+    supplierId: z.string(),
+    requisitionId: z.string().optional(),
+    items: z.array(z.object({
+      productId: z.string(),
+      quantity: z.number().positive(),
+      unitPrice: z.number().positive(),
+      notes: z.string().optional(),
+    })),
+    expectedDelivery: z.string().optional(),
+    notes: z.string().optional(),
+    currency: z.string().default("USD"),
+    organizationId: z.string(),
+    workspaceId: z.string(),
+  })).mutation(async ({ input, ctx }) => {
+    const db = getDb();
+    const id = createId();
+    let subtotal = 0;
+    const lineItems = input.items.map(item => {
+      const lineTotal = item.quantity * item.unitPrice;
+      subtotal += lineTotal;
+      return { ...item, lineTotal };
+    });
+    const taxAmount = subtotal * 0.08; // 8% tax default
+    const total = subtotal + taxAmount;
+
+    await db.transaction(async (tx) => {
+      await tx.insert(purchaseOrders).values({
+        id, poNumber: input.poNumber, supplierId: input.supplierId,
+        requisitionId: input.requisitionId, subtotal: String(subtotal),
+        taxAmount: String(taxAmount), total: String(total),
+        currency: input.currency, expectedDelivery: input.expectedDelivery ? new Date(input.expectedDelivery) : null,
+        notes: input.notes, organizationId: input.organizationId, workspaceId: input.workspaceId,
+        createdBy: ctx.auth.user!.id,
+      });
+      for (const item of lineItems) {
+        await tx.insert(purchaseOrderItems).values({
+          id: createId(), purchaseOrderId: id, productId: item.productId,
+          quantity: String(item.quantity), unitPrice: String(item.unitPrice),
+          lineTotal: String(item.lineTotal), notes: item.notes,
+        });
+      }
+    });
+    return { id };
+  }),
+
+  updateStatus: authedMutation.input(z.object({
+    id: z.string(),
+    status: z.enum(["draft", "pending", "approved", "sent", "partial", "received", "cancelled", "rejected"]),
+  })).mutation(async ({ input, ctx }) => {
+    const db = getDb();
+    await db.update(purchaseOrders).set({ status: input.status }).where(eq(purchaseOrders.id, input.id));
+    return { ok: true };
+  }),
+
+  receive: authedMutation.input(z.object({
+    id: z.string(),
+    warehouseId: z.string(),
+    items: z.array(z.object({
+      itemId: z.string(),
+      receivedQty: z.number().positive(),
+    })),
+  })).mutation(async ({ input, ctx }) => {
+    const db = getDb();
+    const [order] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.id)).limit(1);
+    if (!order) throw new Error("Order not found");
+
+    await db.transaction(async (tx) => {
+      for (const received of input.items) {
+        const [item] = await tx.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.id, received.itemId)).limit(1);
+        if (!item) continue;
+
+        const newReceived = Number(item.receivedQty) + received.receivedQty;
+        await tx.update(purchaseOrderItems).set({ receivedQty: String(newReceived) }).where(eq(purchaseOrderItems.id, received.itemId));
+
+        // Update inventory
+        const [inv] = await tx.select().from(inventoryBalances).where(
+          and(eq(inventoryBalances.productId, item.productId), eq(inventoryBalances.warehouseId, input.warehouseId))
+        ).limit(1);
+        if (inv) {
+          const newQty = Number(inv.quantity) + received.receivedQty;
+          await tx.update(inventoryBalances).set({ quantity: String(newQty) }).where(eq(inventoryBalances.id, inv.id));
+        } else {
+          await tx.insert(inventoryBalances).values({
+            id: createId(), productId: item.productId, warehouseId: input.warehouseId,
+            quantity: String(received.receivedQty), reserved: "0", damaged: "0",
+            reorderPoint: "0", reorderQty: "0", organizationId: order.organizationId,
+          });
+        }
+
+        // Stock movement
+        await tx.insert(stockMovements).values({
+          id: createId(), productId: item.productId, warehouseId: input.warehouseId,
+          type: "receipt", quantity: String(received.receivedQty),
+          referenceType: "purchase_order", referenceId: input.id,
+          createdBy: ctx.auth.user!.id, organizationId: order.organizationId,
+        });
+      }
+
+      // Update PO status if fully received
+      const allItems = await tx.select().from(purchaseOrderItems).where(eq(purchaseOrderItems.purchaseOrderId, input.id));
+      const allReceived = allItems.every(i => Number(i.receivedQty) >= Number(i.quantity));
+      if (allReceived) {
+        await tx.update(purchaseOrders).set({ status: "received" }).where(eq(purchaseOrders.id, input.id));
+      } else {
+        await tx.update(purchaseOrders).set({ status: "partial" }).where(eq(purchaseOrders.id, input.id));
+      }
+    });
+
+    return { ok: true };
+  }),
+
+  // Goods Receipts
+  receipts: authedQuery.input(z.object({
+    organizationId: z.string(),
+  })).query(async ({ input }) => {
+    const db = getDb();
+    return db.select().from(goodsReceipts).where(eq(goodsReceipts.organizationId, input.organizationId)).orderBy(desc(goodsReceipts.createdAt));
   }),
 });

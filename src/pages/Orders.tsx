@@ -1,131 +1,197 @@
-import { useState } from 'react'
-import { trpc } from '@/providers/trpc'
-import { Card, CardContent } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { CheckCircle, Clock, Package, Plus } from 'lucide-react'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { useState } from "react";
+import { trpc } from "@/providers/trpc";
+import { useAuth } from "@/providers/auth";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Plus, ClipboardList, CheckCircle, Truck, Package } from "lucide-react";
+
+const STATUS_COLORS: Record<string, string> = {
+  draft: "secondary", pending: "outline", approved: "default", sent: "default",
+  partial: "secondary", received: "default", cancelled: "destructive", rejected: "destructive",
+};
 
 export default function Orders() {
-  const workspaceId = localStorage.getItem('nexus-workspace') || ''
-  const utils = trpc.useUtils()
-  const { data: orders, isLoading } = trpc.order.list.useQuery(
-    { workspaceId },
-    { enabled: !!workspaceId }
-  )
-  const { data: products } = trpc.product.list.useQuery(
-    { workspaceId },
-    { enabled: !!workspaceId }
-  )
+  const { organizationId } = useAuth();
+  const [activeTab, setActiveTab] = useState("orders");
+  const [createOpen, setCreateOpen] = useState(false);
+  const [receiveOpen, setReceiveOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+
+  const utils = trpc.useUtils();
+  const { data: orders } = trpc.order.list.useQuery(
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId }
+  );
+  const { data: requisitions } = trpc.order.requisitions.useQuery(
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId }
+  );
   const { data: suppliers } = trpc.supplier.list.useQuery(
-    { workspaceId },
-    { enabled: !!workspaceId }
-  )
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId }
+  );
+  const { data: products } = trpc.product.list.useQuery(
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId }
+  );
+  const { data: warehouses } = trpc.product.warehouses.useQuery(
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId }
+  );
 
-  const approve = trpc.order.approve.useMutation({ onSuccess: () => utils.order.list.invalidate({ workspaceId }) })
-  const receive = trpc.order.receive.useMutation({ onSuccess: () => utils.order.list.invalidate({ workspaceId }) })
-  const create = trpc.order.create.useMutation({ onSuccess: () => utils.order.list.invalidate({ workspaceId }) })
+  const createOrder = trpc.order.create.useMutation({ onSuccess: () => { utils.order.list.invalidate(); setCreateOpen(false); } });
+  const updateStatus = trpc.order.updateStatus.useMutation({ onSuccess: () => utils.order.list.invalidate() });
+  const receiveOrder = trpc.order.receive.useMutation({ onSuccess: () => { utils.order.list.invalidate(); setReceiveOpen(false); } });
 
-  const [newOrder, setNewOrder] = useState({ supplierId: '', productSku: '', qty: 1 })
-  const [open, setOpen] = useState(false)
+  const [newOrder, setNewOrder] = useState({ poNumber: "", supplierId: "", items: [] as any[], notes: "", currency: "USD" });
+  const [receiveData, setReceiveData] = useState({ warehouseId: "", items: [] as any[] });
 
-  if (!workspaceId) {
-    return <div className="py-12 text-center text-slate-500">Create a workspace from the Dashboard first</div>
-  }
-  if (isLoading) return <div className="py-12 text-center">Loading...</div>
-
-  const handleCreate = () => {
-    if (!newOrder.supplierId || !newOrder.productSku || newOrder.qty < 1) return
-    create.mutate({ workspaceId, ...newOrder }, { onSuccess: () => { setOpen(false); setNewOrder({ supplierId: '', productSku: '', qty: 1 }) } })
-  }
+  if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold">Purchase Orders</h2>
-        <Dialog open={open} onOpenChange={setOpen}>
-          <DialogTrigger asChild>
-            <Button size="sm"><Plus className="w-4 h-4 mr-1" /> New Order</Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader><DialogTitle>Create Purchase Order</DialogTitle></DialogHeader>
-            <div className="space-y-4 pt-4">
-              <div>
-                <Label>Supplier</Label>
+        <h2 className="text-2xl font-bold">Procurement</h2>
+        <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+          <DialogTrigger asChild><Button size="sm"><Plus className="w-4 h-4 mr-1" /> Purchase Order</Button></DialogTrigger>
+          <DialogContent className="max-w-xl">
+            <DialogHeader><DialogTitle>New Purchase Order</DialogTitle></DialogHeader>
+            <div className="space-y-3 pt-4">
+              <div className="grid grid-cols-2 gap-3">
+                <Input placeholder="PO Number" value={newOrder.poNumber} onChange={e => setNewOrder(o => ({ ...o, poNumber: e.target.value }))} />
                 <Select value={newOrder.supplierId} onValueChange={v => setNewOrder(o => ({ ...o, supplierId: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select supplier" /></SelectTrigger>
-                  <SelectContent>{suppliers?.map((s: any) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
+                  <SelectTrigger><SelectValue placeholder="Supplier" /></SelectTrigger>
+                  <SelectContent>{suppliers?.map(s => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}</SelectContent>
                 </Select>
               </div>
-              <div>
-                <Label>Product</Label>
-                <Select value={newOrder.productSku} onValueChange={v => setNewOrder(o => ({ ...o, productSku: v }))}>
-                  <SelectTrigger><SelectValue placeholder="Select product" /></SelectTrigger>
-                  <SelectContent>{products?.map((p: any) => <SelectItem key={p.sku} value={p.sku}>{p.name} ({p.sku})</SelectItem>)}</SelectContent>
-                </Select>
+              <div className="space-y-2">
+                {newOrder.items.map((item, i) => (
+                  <div key={i} className="flex gap-2">
+                    <Select value={item.productId} onValueChange={v => {
+                      const items = [...newOrder.items];
+                      items[i].productId = v;
+                      setNewOrder(o => ({ ...o, items }));
+                    }}>
+                      <SelectTrigger className="flex-1"><SelectValue placeholder="Product" /></SelectTrigger>
+                      <SelectContent>{products?.map(p => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}</SelectContent>
+                    </Select>
+                    <Input type="number" placeholder="Qty" className="w-20" value={item.quantity} onChange={e => {
+                      const items = [...newOrder.items];
+                      items[i].quantity = parseFloat(e.target.value) || 0;
+                      setNewOrder(o => ({ ...o, items }));
+                    }} />
+                    <Input type="number" placeholder="Price" className="w-24" value={item.unitPrice} onChange={e => {
+                      const items = [...newOrder.items];
+                      items[i].unitPrice = parseFloat(e.target.value) || 0;
+                      setNewOrder(o => ({ ...o, items }));
+                    }} />
+                  </div>
+                ))}
+                <Button variant="outline" size="sm" onClick={() => setNewOrder(o => ({ ...o, items: [...o.items, { productId: "", quantity: 1, unitPrice: 0 }] }))}>
+                  <Plus className="w-3 h-3 mr-1" /> Add Item
+                </Button>
               </div>
-              <div>
-                <Label>Quantity</Label>
-                <Input type="number" min={1} value={newOrder.qty} onChange={e => setNewOrder(o => ({ ...o, qty: parseInt(e.target.value) || 1 }))} />
-              </div>
-              <Button onClick={handleCreate} disabled={create.isPending} className="w-full">
-                {create.isPending ? 'Creating...' : 'Create Order'}
-              </Button>
+              <Input placeholder="Notes" value={newOrder.notes} onChange={e => setNewOrder(o => ({ ...o, notes: e.target.value }))} />
+              <Button onClick={() => createOrder.mutate({ ...newOrder, organizationId, workspaceId: organizationId })} className="w-full">Create PO</Button>
             </div>
           </DialogContent>
         </Dialog>
       </div>
 
-      <Card>
-        <CardContent className="pt-6">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Product</TableHead>
-                <TableHead className="text-right">Qty</TableHead>
-                <TableHead className="text-right">Total</TableHead>
-                <TableHead>Status</TableHead>
-                <TableHead>Created</TableHead>
-                <TableHead className="text-right">Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {orders?.map((o: any) => (
-                <TableRow key={o.id}>
-                  <TableCell className="font-mono text-sm">{o.id}</TableCell>
-                  <TableCell>{o.productSku}</TableCell>
-                  <TableCell className="text-right">{o.qty}</TableCell>
-                  <TableCell className="text-right">${o.total.toFixed(2)}</TableCell>
-                  <TableCell>
-                    <Badge variant={o.status === 'received' ? 'default' : o.status === 'approved' ? 'secondary' : 'outline'} className="capitalize">
-                      {o.status === 'received' && <CheckCircle className="w-3 h-3 mr-1" />}
-                      {o.status === 'pending' && <Clock className="w-3 h-3 mr-1" />}
-                      {o.status === 'approved' && <Package className="w-3 h-3 mr-1" />}
-                      {o.status}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-sm text-slate-500">{o.createdAt}</TableCell>
-                  <TableCell className="text-right">
-                    <div className="flex justify-end gap-2">
-                      {o.status === 'pending' && (
-                        <Button size="sm" variant="outline" onClick={() => approve.mutate({ workspaceId, orderId: o.id })} disabled={approve.isPending}>Approve</Button>
-                      )}
-                      {o.status === 'approved' && (
-                        <Button size="sm" variant="outline" onClick={() => receive.mutate({ workspaceId, orderId: o.id })} disabled={receive.isPending}>Receive</Button>
-                      )}
-                    </div>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList>
+          <TabsTrigger value="orders">Purchase Orders</TabsTrigger>
+          <TabsTrigger value="requisitions">Requisitions</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="orders">
+          <Card>
+            <CardContent className="pt-6">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>PO Number</TableHead>
+                    <TableHead>Supplier</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {orders?.map(o => (
+                    <TableRow key={o.id}>
+                      <TableCell className="font-mono text-xs">{o.poNumber}</TableCell>
+                      <TableCell>{suppliers?.find(s => s.id === o.supplierId)?.name || o.supplierId}</TableCell>
+                      <TableCell className="text-right">${o.total} {o.currency}</TableCell>
+                      <TableCell>
+                        <Badge variant={STATUS_COLORS[o.status] as any || "outline"} className="capitalize text-xs">{o.status}</Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex justify-end gap-2">
+                          {o.status === "draft" && (
+                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: o.id, status: "pending" })}>Submit</Button>
+                          )}
+                          {o.status === "pending" && (
+                            <Button size="sm" variant="outline" onClick={() => updateStatus.mutate({ id: o.id, status: "approved" })}>Approve</Button>
+                          )}
+                          {o.status === "approved" && (
+                            <Button size="sm" variant="outline" onClick={() => { setSelectedOrder(o); setReceiveOpen(true); }}>
+                              <Truck className="w-3 h-3 mr-1" /> Receive
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {orders?.length === 0 && <p className="text-center text-sm text-slate-400 py-8">No purchase orders</p>}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="requisitions">
+          <Card>
+            <CardContent className="pt-6">
+              <Table>
+                <TableHeader>
+                  <TableRow><TableHead>PR Number</TableHead><TableHead>Status</TableHead><TableHead>Created</TableHead></TableRow>
+                </TableHeader>
+                <TableBody>
+                  {requisitions?.map(r => (
+                    <TableRow key={r.id}>
+                      <TableCell className="font-mono text-xs">{r.prNumber}</TableCell>
+                      <TableCell><Badge variant="outline" className="capitalize text-xs">{r.status}</Badge></TableCell>
+                      <TableCell className="text-sm text-slate-500">{new Date(r.createdAt).toLocaleDateString()}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+              {requisitions?.length === 0 && <p className="text-center text-sm text-slate-400 py-8">No requisitions</p>}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      {/* Receive Dialog */}
+      <Dialog open={receiveOpen} onOpenChange={setReceiveOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Receive PO — {selectedOrder?.poNumber}</DialogTitle></DialogHeader>
+          <div className="space-y-3 pt-4">
+            <Select value={receiveData.warehouseId} onValueChange={v => setReceiveData(d => ({ ...d, warehouseId: v }))}>
+              <SelectTrigger><SelectValue placeholder="Receiving warehouse" /></SelectTrigger>
+              <SelectContent>{warehouses?.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent>
+            </Select>
+            <Button onClick={() => receiveOrder.mutate({ id: selectedOrder?.id, warehouseId: receiveData.warehouseId, items: [] })} className="w-full">Confirm Receipt</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
-  )
+  );
 }

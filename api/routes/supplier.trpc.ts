@@ -1,26 +1,98 @@
 import { z } from "zod";
-import { createRouter, publicQuery } from "../middleware";
+import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { suppliers, products } from "@db/schema";
-import { eq, and } from "drizzle-orm";
+import { suppliers, supplierProducts, products } from "@db/schema";
+import { eq, and, desc } from "drizzle-orm";
+import { createId } from "@paralleldrive/cuid2";
 
 export const supplierRouter = createRouter({
-  list: publicQuery.input(z.object({ workspaceId: z.string() })).query(async ({ input }) => {
+  list: authedQuery.input(z.object({
+    organizationId: z.string(),
+    search: z.string().optional(),
+  })).query(async ({ input }) => {
     const db = getDb();
-    return db.select().from(suppliers).where(eq(suppliers.workspaceId, input.workspaceId)).orderBy(suppliers.id);
+    const all = await db.select().from(suppliers).where(eq(suppliers.organizationId, input.organizationId)).orderBy(suppliers.name);
+    if (input.search) {
+      return all.filter(s => s.name.toLowerCase().includes(input.search!.toLowerCase()));
+    }
+    return all;
   }),
 
-  get: publicQuery.input(z.object({ workspaceId: z.string(), id: z.string() })).query(async ({ input }) => {
+  get: authedQuery.input(z.object({
+    id: z.string(),
+  })).query(async ({ input }) => {
     const db = getDb();
-    const [supplier] = await db.select().from(suppliers).where(and(eq(suppliers.workspaceId, input.workspaceId), eq(suppliers.id, input.id))).limit(1);
+    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, input.id)).limit(1);
     if (!supplier) throw new Error("Supplier not found");
-    return supplier;
+    const linkedProducts = await db.select({
+      sp: supplierProducts,
+      product: products,
+    }).from(supplierProducts)
+      .innerJoin(products, eq(supplierProducts.productId, products.id))
+      .where(eq(supplierProducts.supplierId, input.id));
+    return { supplier, products: linkedProducts };
   }),
 
-  products: publicQuery.input(z.object({ workspaceId: z.string(), supplierId: z.string() })).query(async ({ input }) => {
+  create: authedMutation.input(z.object({
+    name: z.string().min(1),
+    code: z.string().optional(),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    address: z.string().optional(),
+    city: z.string().optional(),
+    country: z.string().optional(),
+    taxId: z.string().optional(),
+    paymentTerms: z.string().optional(),
+    leadTimeDays: z.number().optional(),
+    organizationId: z.string(),
+  })).mutation(async ({ input }) => {
     const db = getDb();
-    return db.select().from(products).where(
-      and(eq(products.workspaceId, input.workspaceId), eq(products.supplierId, input.supplierId))
-    ).orderBy(products.sku);
+    const id = createId();
+    await db.insert(suppliers).values({ id, ...input });
+    return { id };
+  }),
+
+  update: authedMutation.input(z.object({
+    id: z.string(),
+    name: z.string().min(1).optional(),
+    code: z.string().optional(),
+    email: z.string().email().optional(),
+    phone: z.string().optional(),
+    address: z.string().optional(),
+    city: z.string().optional(),
+    country: z.string().optional(),
+    taxId: z.string().optional(),
+    paymentTerms: z.string().optional(),
+    leadTimeDays: z.number().optional(),
+    isActive: z.boolean().optional(),
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    const { id, ...data } = input;
+    await db.update(suppliers).set(data).where(eq(suppliers.id, id));
+    return { ok: true };
+  }),
+
+  linkProduct: authedMutation.input(z.object({
+    supplierId: z.string(),
+    productId: z.string(),
+    supplierSku: z.string().optional(),
+    supplierPrice: z.number().optional(),
+    minOrderQty: z.number().default(1),
+    isPreferred: z.boolean().default(false),
+    organizationId: z.string(),
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.insert(supplierProducts).values({
+      id: createId(), ...input,
+    }).onDuplicateKeyUpdate({ set: { supplierPrice: input.supplierPrice?.toString() } });
+    return { ok: true };
+  }),
+
+  delete: authedMutation.input(z.object({
+    id: z.string(),
+  })).mutation(async ({ input }) => {
+    const db = getDb();
+    await db.update(suppliers).set({ isActive: false }).where(eq(suppliers.id, input.id));
+    return { ok: true };
   }),
 });

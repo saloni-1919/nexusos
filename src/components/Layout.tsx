@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
-  LayoutDashboard, Package, Truck, ClipboardList, BarChart3, Brain,
+  LayoutDashboard, Package, Truck, ClipboardList, BarChart3, Brain, Users,
   Settings, Bell, Search, ChevronLeft, ChevronRight, Moon, Sun,
   LogOut, User, Building2, Layers, Shield, Home, Menu, X,
   Command, Sparkles,
@@ -21,6 +21,7 @@ const mainNav = [
   { path: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { path: "/products", label: "Products", icon: Package },
   { path: "/suppliers", label: "Suppliers", icon: Truck },
+  { path: "/customers", label: "Customers", icon: Users },
   { path: "/orders", label: "Orders", icon: ClipboardList },
   { path: "/analytics", label: "Analytics", icon: BarChart3 },
   { path: "/ai-analysis", label: "AI Analysis", icon: Brain },
