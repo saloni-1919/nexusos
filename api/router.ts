@@ -8,6 +8,8 @@ import { aiRouter } from "./routes/ai.trpc";
 import { authRouter } from "./routes/auth.trpc";
 import { adminRouter } from "./routes/admin.trpc";
 import { customerRouter } from "./routes/customer.trpc";
+import { financeRouter } from "./routes/finance.trpc";
+import { dashboardRouter } from "./routes/dashboard.trpc";
 
 export const appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -20,6 +22,8 @@ export const appRouter = createRouter({
   auth: authRouter,
   admin: adminRouter,
   customer: customerRouter,
+  finance: financeRouter,
+  dashboard: dashboardRouter,
 });
 
 export type AppRouter = typeof appRouter;

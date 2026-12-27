@@ -1,152 +1,219 @@
-import { useState } from 'react'
-import { trpc } from '@/providers/trpc'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { AlertCircle, CheckCircle, Clock, Package, RotateCcw, Truck } from 'lucide-react'
-import { cn } from '@/lib/utils'
+import { useState } from "react";
+import { trpc } from "@/providers/trpc";
+import { useAuth } from "@/providers/auth";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Package, Truck, ClipboardList, ShoppingCart, Users, DollarSign,
+  TrendingUp, TrendingDown, AlertTriangle, ArrowUpRight, Warehouse,
+  BarChart3, Activity
+} from "lucide-react";
 
 export default function Dashboard() {
-  const [workspaceId, setWorkspaceId] = useState(localStorage.getItem('nexus-workspace') || '')
-  const [inputId, setInputId] = useState('')
+  const { organizationId, workspaceId } = useAuth();
+  const [period, setPeriod] = useState("current");
 
-  const utils = trpc.useUtils()
-  const create = trpc.workspace.create.useMutation({
-    onSuccess: (data) => {
-      localStorage.setItem('nexus-workspace', data.id)
-      setWorkspaceId(data.id)
-      utils.workspace.get.invalidate({ id: data.id })
-    },
-  })
-  const reset = trpc.workspace.reset.useMutation({
-    onSuccess: () => utils.workspace.get.invalidate({ id: workspaceId }),
-  })
-  const { data: state, isLoading } = trpc.workspace.get.useQuery(
-    { id: workspaceId },
-    { enabled: !!workspaceId }
-  )
+  const { data: overview, isLoading } = trpc.dashboard.overview.useQuery(
+    { organizationId: organizationId || "", workspaceId: workspaceId || undefined },
+    { enabled: !!organizationId, refetchInterval: 30000 }
+  );
+  const { data: alerts } = trpc.dashboard.alerts.useQuery(
+    { organizationId: organizationId || "" },
+    { enabled: !!organizationId, refetchInterval: 30000 }
+  );
 
-  if (!workspaceId) {
+  if (!organizationId) {
     return (
-      <div className="max-w-md mx-auto space-y-6 py-12">
-        <div className="text-center space-y-2">
-          <h2 className="text-2xl font-bold">Get Started</h2>
-          <p className="text-slate-500">Create a new workspace or enter an existing ID</p>
-        </div>
-        <Card>
-          <CardContent className="pt-6 space-y-4">
-            <Button onClick={() => create.mutate()} className="w-full" disabled={create.isPending}>
-              {create.isPending ? 'Creating...' : 'Create New Workspace'}
-            </Button>
-            <div className="relative">
-              <div className="absolute inset-0 flex items-center"><span className="w-full border-t" /></div>
-              <div className="relative flex justify-center text-xs uppercase"><span className="bg-white px-2 text-slate-500">or</span></div>
-            </div>
-            <div className="flex gap-2">
-              <input
-                value={inputId}
-                onChange={(e) => setInputId(e.target.value)}
-                placeholder="Workspace ID"
-                className="flex-1 px-3 py-2 border rounded-md text-sm"
-              />
-              <Button variant="outline" onClick={() => { if (inputId) { setWorkspaceId(inputId); localStorage.setItem('nexus-workspace', inputId) } }}>
-                Load
-              </Button>
-            </div>
+      <div className="min-h-[60vh] flex items-center justify-center">
+        <Card className="max-w-md w-full">
+          <CardContent className="pt-6 text-center space-y-4">
+            <Activity className="w-12 h-12 text-slate-300 mx-auto" />
+            <h3 className="text-lg font-medium">Welcome to NexusOS</h3>
+            <p className="text-sm text-slate-500">Select an organization from the sidebar to view your dashboard.</p>
           </CardContent>
         </Card>
       </div>
-    )
+    );
   }
 
-  if (isLoading || !state) {
-    return <div className="py-12 text-center text-slate-500">Loading workspace...</div>
-  }
-
-  const lowStock = state.products.filter((p: any) => p.stock < p.reorderPoint)
-  const pendingOrders = state.orders.filter((o: any) => o.status === 'pending')
+  if (isLoading) return <div className="py-12 text-center">Loading dashboard...</div>;
 
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold">Dashboard</h2>
-          <p className="text-sm text-slate-500 font-mono">{workspaceId}</p>
+          <p className="text-sm text-slate-500">Real-time business overview</p>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => reset.mutate({ id: workspaceId })} disabled={reset.isPending}>
-            <RotateCcw className="w-3 h-3 mr-1" /> Reset
-          </Button>
-          <Button variant="ghost" size="sm" onClick={() => { setWorkspaceId(''); localStorage.removeItem('nexus-workspace') }}>
-            Switch
-          </Button>
-        </div>
+        <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
+          <Activity className="w-4 h-4 mr-1" /> Refresh
+        </Button>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        <StatCard title="Products" value={state.products.length} icon={Package} color="text-emerald-600" bg="bg-emerald-50" />
-        <StatCard title="Suppliers" value={state.suppliers.length} icon={Truck} color="text-amber-600" bg="bg-amber-50" />
-        <StatCard title="Pending Orders" value={pendingOrders.length} icon={Clock} color="text-violet-600" bg="bg-violet-50" />
-        <StatCard title="Low Stock" value={lowStock.length} icon={AlertCircle} color="text-rose-600" bg="bg-rose-50" />
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+        <KpiCard title="Products" value={overview?.counts.products ?? 0} icon={Package} color="text-blue-600" bg="bg-blue-50" />
+        <KpiCard title="Suppliers" value={overview?.counts.suppliers ?? 0} icon={Truck} color="text-amber-600" bg="bg-amber-50" />
+        <KpiCard title="Customers" value={overview?.counts.customers ?? 0} icon={Users} color="text-violet-600" bg="bg-violet-50" />
+        <KpiCard title="Purchase Orders" value={overview?.counts.purchaseOrders ?? 0} icon={ClipboardList} color="text-rose-600" bg="bg-rose-50" />
+        <KpiCard title="Sales Orders" value={overview?.counts.salesOrders ?? 0} icon={ShoppingCart} color="text-emerald-600" bg="bg-emerald-50" />
+        <KpiCard title="Inventory Value" value={`$${(overview?.inventory.totalValue ?? 0).toFixed(0)}`} icon={Warehouse} color="text-cyan-600" bg="bg-cyan-50" />
       </div>
 
+      {/* Financial + Alerts */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Financial Summary */}
+        <Card>
+          <CardHeader><CardTitle className="text-base flex items-center gap-2"><DollarSign className="w-4 h-4" /> Financial Summary — {overview?.financial.period}</CardTitle></CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-slate-500">Revenue</span>
+              <span className="font-medium text-emerald-600">${overview?.financial.revenue.toFixed(2) ?? "0.00"}</span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-slate-500">Expenses</span>
+              <span className="font-medium text-rose-600">${overview?.financial.expenses.toFixed(2) ?? "0.00"}</span>
+            </div>
+            <div className="border-t pt-2 flex items-center justify-between">
+              <span className="text-sm font-medium">Net Profit</span>
+              <span className={`font-bold ${(overview?.financial.profit ?? 0) >= 0 ? "text-blue-600" : "text-rose-600"}`}>
+                ${overview?.financial.profit.toFixed(2) ?? "0.00"}
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Low Stock Alerts */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-amber-500" /> Low Stock Alerts
+              {alerts?.lowStock.length ? <Badge variant="destructive" className="ml-2">{alerts.lowStock.length}</Badge> : null}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 max-h-48 overflow-y-auto">
+            {alerts?.lowStock.length === 0 && <p className="text-sm text-slate-400">All stock levels healthy</p>}
+            {alerts?.lowStock.map((item, i) => (
+              <div key={i} className="flex items-center justify-between p-2 rounded bg-amber-50 border border-amber-100">
+                <div>
+                  <p className="text-sm font-medium">{item.name}</p>
+                  <p className="text-xs text-slate-500">{item.sku}</p>
+                </div>
+                <Badge variant="outline" className="text-xs text-amber-700">{item.quantity} / {item.reorderPoint}</Badge>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+
+        {/* Pending Approvals */}
+        <Card>
+          <CardHeader><CardTitle className="text-base flex items-center gap-2"><ClipboardList className="w-4 h-4" /> Pending Approvals</CardTitle></CardHeader>
+          <CardContent className="space-y-3">
+            <div>
+              <p className="text-xs text-slate-500 mb-1">Purchase Orders</p>
+              {alerts?.pendingPOs.length === 0 && <p className="text-sm text-slate-400">None pending</p>}
+              {alerts?.pendingPOs.map(po => (
+                <div key={po.id} className="flex items-center justify-between text-sm">
+                  <span>{po.number}</span>
+                  <span className="font-medium">${po.total}</span>
+                </div>
+              ))}
+            </div>
+            <div className="border-t pt-2">
+              <p className="text-xs text-slate-500 mb-1">Sales Orders</p>
+              {alerts?.pendingSOs.length === 0 && <p className="text-sm text-slate-400">None pending</p>}
+              {alerts?.pendingSOs.map(so => (
+                <div key={so.id} className="flex items-center justify-between text-sm">
+                  <span>{so.number}</span>
+                  <span className="font-medium">${so.total}</span>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card>
-          <CardHeader><CardTitle className="text-base">Events Feed</CardTitle><CardDescription>Recent activity</CardDescription></CardHeader>
-          <CardContent className="space-y-2 max-h-80 overflow-y-auto">
-            {state.events.length === 0 && <p className="text-sm text-slate-400">No events yet</p>}
-            {state.events.map((e: any, i: number) => (
-              <div key={i} className="flex items-start gap-3 text-sm">
-                <Badge variant={e.tone === 'ok' ? 'default' : e.tone === 'warn' ? 'destructive' : 'secondary'} className="shrink-0 text-xs">
-                  {e.tone}
-                </Badge>
-                <div>
-                  <p>{e.text}</p>
-                  <p className="text-xs text-slate-400">{e.at}</p>
-                </div>
-              </div>
-            ))}
+          <CardHeader><CardTitle className="text-base">Recent Purchase Orders</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead>PO #</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Total</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {overview?.recentPOs.map(po => (
+                  <TableRow key={po.id}>
+                    <TableCell className="font-mono text-xs">{po.number}</TableCell>
+                    <TableCell><Badge variant="outline" className="capitalize text-xs">{po.status}</Badge></TableCell>
+                    <TableCell className="text-right">${po.total}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {overview?.recentPOs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No recent POs</p>}
           </CardContent>
         </Card>
 
         <Card>
-          <CardHeader><CardTitle className="text-base">Low Stock Alerts</CardTitle><CardDescription>Products below reorder point</CardDescription></CardHeader>
-          <CardContent className="space-y-2">
-            {lowStock.length === 0 && <p className="text-sm text-slate-400 flex items-center gap-2"><CheckCircle className="w-4 h-4 text-emerald-500" /> All stock levels healthy</p>}
-            {lowStock.map((p: any) => (
-              <div key={p.sku} className="flex items-center justify-between p-2 rounded-lg bg-rose-50 border border-rose-100">
-                <div>
-                  <p className="font-medium text-sm">{p.name} <span className="text-slate-400">({p.sku})</span></p>
-                  <p className="text-xs text-rose-600">Stock: {p.stock} / Reorder: {p.reorderPoint}</p>
-                </div>
-                {state.dismissedAlerts.includes(p.sku) ? (
-                  <Badge variant="outline" className="text-xs">Dismissed</Badge>
-                ) : (
-                  <Badge variant="destructive" className="text-xs">Alert</Badge>
-                )}
-              </div>
-            ))}
+          <CardHeader><CardTitle className="text-base">Recent Sales Orders</CardTitle></CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow><TableHead>SO #</TableHead><TableHead>Status</TableHead><TableHead className="text-right">Total</TableHead></TableRow>
+              </TableHeader>
+              <TableBody>
+                {overview?.recentSOs.map(so => (
+                  <TableRow key={so.id}>
+                    <TableCell className="font-mono text-xs">{so.number}</TableCell>
+                    <TableCell><Badge variant="outline" className="capitalize text-xs">{so.status}</Badge></TableCell>
+                    <TableCell className="text-right">${so.total}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+            {overview?.recentSOs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No recent SOs</p>}
           </CardContent>
         </Card>
       </div>
+
+      {/* Top Customers */}
+      <Card>
+        <CardHeader><CardTitle className="text-base">Top Customers by Lifetime Value</CardTitle></CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-4">
+            {overview?.topCustomers.map(c => (
+              <div key={c.id} className="p-4 rounded-lg border text-center">
+                <p className="font-medium text-sm">{c.name}</p>
+                <p className="text-lg font-bold text-emerald-600">${Number(c.lifetimeValue).toFixed(2)}</p>
+              </div>
+            ))}
+          </div>
+          {overview?.topCustomers.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No customer data</p>}
+        </CardContent>
+      </Card>
     </div>
-  )
+  );
 }
 
-function StatCard({ title, value, icon: Icon, color, bg }: any) {
+function KpiCard({ title, value, icon: Icon, color, bg }: any) {
   return (
     <Card>
       <CardContent className="pt-6">
-        <div className="flex items-center gap-4">
-          <div className={cn("w-10 h-10 rounded-lg flex items-center justify-center", bg)}>
-            <Icon className={cn("w-5 h-5", color)} />
+        <div className="flex items-center gap-3">
+          <div className={`w-9 h-9 rounded-lg flex items-center justify-center ${bg}`}>
+            <Icon className={`w-4 h-4 ${color}`} />
           </div>
           <div>
-            <p className="text-2xl font-bold">{value}</p>
+            <p className="text-xl font-bold">{value}</p>
             <p className="text-xs text-slate-500">{title}</p>
           </div>
         </div>
       </CardContent>
     </Card>
-  )
+  );
 }

@@ -72,12 +72,23 @@
 - [x] AI unstructured text analysis
 - [x] Dashboard, Products, Suppliers, Orders, Analytics pages
 
+## Completed (Continued)
+
+### Phase 7 — Complete ERP (COMPLETED)
+- [x] Product management: full CRUD, categories, warehouses
+- [x] Inventory management: balances, stock movements, adjustments
+- [x] Supplier management: full CRUD, product linking
+- [x] Procurement: requisitions, PO lifecycle, goods receipt
+- [x] Customer management: full CRM, segmentation
+- [x] Sales orders: creation, fulfillment, stock deduction
+- [x] All ERP frontend pages with dialogs and workflows
+
 ## Partially Completed
 
-- [~] Inventory management (schema complete, basic API exists)
-- [~] Procurement (schema complete, basic API exists)
-- [~] Sales/CRM (schema complete, basic API exists)
-- [~] Finance (schema complete, chart of accounts seeded)
+- [~] Finance (schema complete, chart of accounts seeded, needs UI)
+- [~] Data integration (schema complete, needs connectors)
+- [~] Analytics (basic metrics, needs dashboard builder)
+- [~] AI (unstructured analysis working, needs NL→SQL, RAG)
 
 ## Remaining Modules
 
