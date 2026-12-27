@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { createRouter, publicQuery, publicMutation } from "../middleware";
+import { createRouter, publicQuery } from "../middleware";
 import { getDb } from "../queries/connection";
 import { suppliers, products } from "@db/schema";
 import { eq, and } from "drizzle-orm";

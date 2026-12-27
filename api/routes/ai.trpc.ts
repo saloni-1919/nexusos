@@ -42,7 +42,7 @@ Respond with valid JSON only, no markdown formatting.`,
       model,
       system: systemPrompt,
       prompt: input.text,
-      maxTokens: 4000,
+      maxOutputTokens: 4000,
     });
 
     // Try to parse JSON for structured types

@@ -1,10 +1,58 @@
-import { Routes, Route } from 'react-router'
-import Home from './pages/Home'
+import { Routes, Route, Navigate } from "react-router";
+import { AuthProvider, useAuth } from "@/providers/auth";
+import { TRPCProvider } from "@/providers/trpc";
+import Layout from "@/components/Layout";
+import Home from "@/pages/Home";
+import Login from "@/pages/Login";
+import Register from "@/pages/Register";
+import Dashboard from "@/pages/Dashboard";
+import Products from "@/pages/Products";
+import Suppliers from "@/pages/Suppliers";
+import Orders from "@/pages/Orders";
+import Analytics from "@/pages/Analytics";
+import AIAnalysis from "@/pages/AIAnalysis";
+import AdminPanel from "@/pages/AdminPanel";
 
-export default function App() {
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isLoading } = useAuth();
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  return <>{children}</>;
+}
+
+function AdminRoute({ children }: { children: React.ReactNode }) {
+  const { isAuthenticated, isSuperAdmin, isLoading } = useAuth();
+  if (isLoading) return <div className="min-h-screen flex items-center justify-center">Loading...</div>;
+  if (!isAuthenticated) return <Navigate to="/login" replace />;
+  if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
+  return <>{children}</>;
+}
+
+function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route element={<Layout />}>
+        <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+        <Route path="/products" element={<ProtectedRoute><Products /></ProtectedRoute>} />
+        <Route path="/suppliers" element={<ProtectedRoute><Suppliers /></ProtectedRoute>} />
+        <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
+        <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+        <Route path="/ai-analysis" element={<ProtectedRoute><AIAnalysis /></ProtectedRoute>} />
+        <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
+      </Route>
     </Routes>
-  )
+  );
+}
+
+export default function App() {
+  return (
+    <AuthProvider>
+      <TRPCProvider>
+        <AppRoutes />
+      </TRPCProvider>
+    </AuthProvider>
+  );
 }

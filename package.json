@@ -2,22 +2,25 @@
   "name": "nexusos",
   "private": true,
   "version": "0.1.0",
-  "description": "NexusOS — a scroll-driven product site for a unified business operating platform (ERP + BI + automation + AI), with working in-browser demos and a full backend API.",
+  "description": "NexusOS \u2014 a scroll-driven product site for a unified business operating platform (ERP + BI + automation + AI), with working in-browser demos and a full backend API.",
   "license": "MIT",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build && esbuild api/boot.ts --platform=node --bundle --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'module';const require = createRequire(import.meta.url);\"",
+    "build": "vite build && npm run build:server",
     "lint": "eslint .",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist",
     "start": "NODE_ENV=production node dist/boot.js",
-    "check": "tsc -b",
+    "check": "tsc -p tsconfig.app.json --noEmit && tsc -p tsconfig.server.json --noEmit",
     "format": "prettier --write .",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push"
+    "db:push": "drizzle-kit push",
+    "check:app": "tsc -p tsconfig.app.json --noEmit",
+    "check:server": "tsc -p tsconfig.server.json --noEmit",
+    "build:server": "esbuild api/boot.ts --platform=node --bundle --format=esm --outdir=dist --external:hono --external:@hono/* --external:drizzle-orm --external:mysql2 --external:@trpc/* --external:superjson --external:zod --external:dotenv --external:ai --external:@ai-sdk/* --external:@paralleldrive/* --banner:js=\"import { createRequire } from 'module';const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",
@@ -83,7 +86,9 @@
     "tailwind-merge": "^3.4.0",
     "vaul": "^1.1.2",
     "xlsx": "^0.18.5",
-    "zod": "^4.3.5"
+    "zod": "^4.3.5",
+    "@paralleldrive/cuid2": "^2.2.2",
+    "@hono/zod-validator": "^0.4.3"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
@@ -108,6 +113,7 @@
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
-    "vitest": "^3.2.0"
+    "vitest": "^3.2.0",
+    "@hono/vite-dev-server": "^0.19.0"
   }
 }

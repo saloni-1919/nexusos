@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createRouter, publicQuery, publicMutation } from "../middleware";
 import { getDb } from "../queries/connection";
 import { workspaces, suppliers, products, purchaseOrders, events, dismissedAlerts } from "@db/schema";
-import { eq, and, asc, desc, inArray, lt } from "drizzle-orm";
+import { eq, and, asc, desc, lt } from "drizzle-orm";
 
 const SEED_SUPPLIERS = [
   { id: "SUP-01", name: "Nordvik Components" },

@@ -65,7 +65,6 @@ export default function Dashboard() {
 
   const lowStock = state.products.filter((p: any) => p.stock < p.reorderPoint)
   const pendingOrders = state.orders.filter((o: any) => o.status === 'pending')
-  const approvedOrders = state.orders.filter((o: any) => o.status === 'approved')
 
   return (
     <div className="space-y-6">
