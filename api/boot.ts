@@ -14,8 +14,16 @@ import { nexusRoutes } from "./routes/nexus";
 import authRoutes from "./routes/auth";
 import adminRoutes from "./routes/admin";
 import { authMiddleware } from "./middleware/auth";
+import { securityHeaders } from "./middleware/security";
+import { rateLimitMiddleware } from "./middleware/ratelimit";
 
 const app = new Hono();
+
+// ── Security headers
+app.use(securityHeaders());
+
+// ── Rate limiting
+app.use(rateLimitMiddleware());
 
 // ── Request ID + correlation ─────────────────────────────────
 app.use(async (c, next) => {

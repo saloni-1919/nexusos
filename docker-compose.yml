@@ -1,0 +1,35 @@
+version: "3.8"
+
+services:
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - DATABASE_URL=mysql://nexus:nexus@db:3306/nexusos
+      - APP_ID=nexusos
+      - APP_SECRET=${APP_SECRET}
+      - AI_BASE_URL=${AI_BASE_URL}
+      - AI_API_KEY=${AI_API_KEY}
+      - ADMIN_TOKEN=${ADMIN_TOKEN}
+    depends_on:
+      - db
+    volumes:
+      - app-logs:/tmp/kimi-logs
+
+  db:
+    image: mysql:8
+    environment:
+      - MYSQL_ROOT_PASSWORD=rootpass
+      - MYSQL_DATABASE=nexusos
+      - MYSQL_USER=nexus
+      - MYSQL_PASSWORD=nexus
+    ports:
+      - "3306:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+
+volumes:
+  db-data:
+  app-logs:

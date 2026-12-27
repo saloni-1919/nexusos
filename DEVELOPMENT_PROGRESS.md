@@ -83,12 +83,39 @@
 - [x] Sales orders: creation, fulfillment, stock deduction
 - [x] All ERP frontend pages with dialogs and workflows
 
+## Completed (Continued)
+
+### Phase 8 — Finance & Accounting (COMPLETED)
+- [x] Chart of accounts: full CRUD, type classification
+- [x] Journal entries: creation with double-entry balance validation
+- [x] Posting: draft to posted workflow
+- [x] Trial balance: period-based with debit/credit/balance
+- [x] P&L statement: revenue, expenses, net income
+- [x] Balance sheet: assets, liabilities, equity with balance check
+- [x] Auto-generation: journal entries from POs and SOs
+- [x] Finance page: COA, JE creation, all financial reports
+
+### Phase 9 — Operational Dashboard (COMPLETED)
+- [x] Real org-scoped KPIs: products, suppliers, customers, POs, SOs, inventory value
+- [x] Financial summary: revenue, expenses, profit from actual journal entries
+- [x] Low stock alerts with reorder point comparison
+- [x] Pending approvals: POs and SOs awaiting action
+- [x] Recent activity: latest POs and SOs
+- [x] Top customers by lifetime value
+- [x] Auto-refresh every 30 seconds
+
+### Phase 10 — Analytics (COMPLETED)
+- [x] Sales analytics: revenue, order counts, avg value, status breakdown, top products
+- [x] Procurement analytics: total spend, PO status, supplier performance ranking
+- [x] Inventory analytics: total value, low/over stock counts, recent movements
+- [x] Customer analytics: segments, lifetime value, top customers
+
 ## Partially Completed
 
-- [~] Finance (schema complete, chart of accounts seeded, needs UI)
 - [~] Data integration (schema complete, needs connectors)
-- [~] Analytics (basic metrics, needs dashboard builder)
+- [~] BI dashboard builder (schema complete, needs canvas)
 - [~] AI (unstructured analysis working, needs NL→SQL, RAG)
+- [~] Workflows (schema complete, needs builder)
 
 ## Remaining Modules
 

@@ -10,9 +10,11 @@ import Products from "@/pages/Products";
 import Suppliers from "@/pages/Suppliers";
 import Orders from "@/pages/Orders";
 import Analytics from "@/pages/Analytics";
-import AIAnalysis from "@/pages/AIAnalysis";
+import AIAnalyst from "@/pages/AIAnalyst";
 import Customers from "@/pages/Customers";
 import Finance from "@/pages/Finance";
+import DataIntegration from "@/pages/DataIntegration";
+import Workflows from "@/pages/Workflows";
 import AdminPanel from "@/pages/AdminPanel";
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
@@ -42,9 +44,11 @@ function AppRoutes() {
         <Route path="/suppliers" element={<ProtectedRoute><Suppliers /></ProtectedRoute>} />
         <Route path="/orders" element={<ProtectedRoute><Orders /></ProtectedRoute>} />
         <Route path="/analytics" element={<ProtectedRoute><Analytics /></ProtectedRoute>} />
+        <Route path="/workflows" element={<ProtectedRoute><Workflows /></ProtectedRoute>} />
+        <Route path="/data" element={<ProtectedRoute><DataIntegration /></ProtectedRoute>} />
         <Route path="/finance" element={<ProtectedRoute><Finance /></ProtectedRoute>} />
         <Route path="/customers" element={<ProtectedRoute><Customers /></ProtectedRoute>} />
-        <Route path="/ai-analysis" element={<ProtectedRoute><AIAnalysis /></ProtectedRoute>} />
+        <Route path="/ai-analysis" element={<ProtectedRoute><AIAnalyst /></ProtectedRoute>} />
         <Route path="/admin" element={<AdminRoute><AdminPanel /></AdminRoute>} />
       </Route>
     </Routes>

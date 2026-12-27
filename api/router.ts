@@ -4,6 +4,9 @@ import { productRouter } from "./routes/product.trpc";
 import { supplierRouter } from "./routes/supplier.trpc";
 import { orderRouter } from "./routes/order.trpc";
 import { analyticsRouter } from "./routes/analytics.trpc";
+import { dataRouter } from "./routes/data.trpc";
+import { workflowRouter } from "./routes/workflow.trpc";
+import { notificationRouter } from "./routes/notification.trpc";
 import { aiRouter } from "./routes/ai.trpc";
 import { authRouter } from "./routes/auth.trpc";
 import { adminRouter } from "./routes/admin.trpc";
@@ -18,6 +21,9 @@ export const appRouter = createRouter({
   supplier: supplierRouter,
   order: orderRouter,
   analytics: analyticsRouter,
+  data: dataRouter,
+  workflow: workflowRouter,
+  notification: notificationRouter,
   ai: aiRouter,
   auth: authRouter,
   admin: adminRouter,

@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Separator } from "@/components/ui/separator";
 import {
-  LayoutDashboard, Package, Truck, ClipboardList, BarChart3, Brain, Users, BookOpen,
+  LayoutDashboard, Package, Truck, ClipboardList, BarChart3, Brain, Users, BookOpen, Database, GitBranch,
   Settings, Bell, Search, ChevronLeft, ChevronRight, Moon, Sun,
   LogOut, User, Building2, Layers, Shield, Home, Menu, X,
   Command, Sparkles,
@@ -24,7 +24,9 @@ const mainNav = [
   { path: "/customers", label: "Customers", icon: Users },
   { path: "/finance", label: "Finance", icon: BookOpen },
   { path: "/orders", label: "Orders", icon: ClipboardList },
+  { path: "/data", label: "Data", icon: Database },
   { path: "/analytics", label: "Analytics", icon: BarChart3 },
+  { path: "/workflows", label: "Workflows", icon: GitBranch },
   { path: "/ai-analysis", label: "AI Analysis", icon: Brain },
 ];
 
