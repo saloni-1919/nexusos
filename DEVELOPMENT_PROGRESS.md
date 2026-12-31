@@ -15,8 +15,8 @@ No module is considered production-complete merely because its files exist.
 - Dependency installation and lockfile restoration: **PASS**.
 - TypeScript frontend and server checks: **PASS**.
 - ESLint: **PASS**, zero findings.
-- Combined Vitest run: **54 passed, 0 skipped** across nine test files.
-- Disposable MariaDB test environment: **PASS**; reviewed non-destructive migrations applied through the 66-table connector schema.
+- Combined Vitest run: **56 passed, 0 skipped** across ten test files.
+- Disposable MariaDB test environment: **PASS**; reviewed non-destructive migrations applied through the 67-user-table shared-notification schema.
 - Live authentication integration: **11/11 passed**.
 - Live two-tenant business isolation: **9/9 passed**.
 - Existing API integration tests: **7/7 passed**.
@@ -34,7 +34,7 @@ No module is considered production-complete merely because its files exist.
 | BI Dashboard Builder | Dashboard CRUD, live chart widgets, drag/resize layouts, filtering, preview, save, export, and sharing are implemented. | Real browser creation, live widget addition, and saving passed; authorized persistence and cross-tenant rejection passed. Sharing/export edge cases and production-scale use remain open. |
 | Data Transformation | Visual pipeline editor, joins, unions, aggregation, calculated columns, cycle detection, preview, execution history, and export are implemented. | Real browser creation, preview, save, and recorded execution passed; engine unit tests and cross-tenant checks passed. Large-dataset and durable scheduled execution remain unverified. |
 | HR & Project Management | Employees, departments, projects, tasks, invitations, and accessible Kanban status movement are implemented. | Real browser department/employee/project/task creation and task movement passed; live tenant checks passed. |
-| Real-time Notifications | Per-user persisted notifications, unread state, notification center, and SSE stream are implemented. | Ownership and cross-tenant behavior passed; notification-center interaction passed. SSE remains in-process and multi-instance fan-out is unverified. |
+| Real-time Notifications | Per-user persisted notifications, unread state, notification center, transactional outbox, shared SSE polling, and reconnect replay are implemented. | Two real server processes passed cross-instance delivery, replay, and user/tenant isolation. Production load-balancer and high-fan-out behavior remain unverified. |
 | Email Integration | SendGrid invitation, alert, test, verification, and recovery messages have persisted delivery states. A local file transport supports non-production acceptance. | Live data/authorization and local file-transport acceptance passed. **SendGrid acceptance remains blocked** by missing authorized credentials and a verified sender; local acceptance is not external delivery. |
 | Advanced Admin | Process/database metrics, user and organization administration, audit views, and sanitized runtime logs are implemented. | Authorized live metrics and runtime views passed; user detail, suspension, and reactivation passed. Non-admin route denial passed. All 20 admin browser states passed. |
 | ERP & Finance | Products, suppliers, customers, sales orders, purchase orders, accounts, journals, and tenant-aware inventory/order operations are implemented. | Real browser creation passed for products, suppliers, customers, sales/purchase orders with line items, accounts, and a balanced two-line journal. Direct-ID and cross-tenant API checks passed. |
@@ -74,6 +74,13 @@ No module is considered production-complete merely because its files exist.
 - Real notification and project-task actions commit transactionally with their step records; simulation remains an explicit no-action mode.
 - Cancellation, manual retry, cron validation, organization-scoped job history, and foreign execution/step denial are connected.
 - Five durability tests plus updated tenant workflow acceptance pass. External connector actions remain a separate milestone.
+
+### Shared Realtime Transport — Verified Locally
+
+- Notification rows and outbox events commit in the same transaction for direct and workflow actions.
+- Every instance polls the shared outbox, deduplicates local delivery, and retains numeric event IDs for reconnect replay.
+- Two real Node processes passed cross-instance delivery, reconnect replay, and user/tenant isolation; heartbeat frames no longer overwrite SSE resume cursors.
+- Outbox events prune after seven days. Production connection counts, database polling load, proxy behavior, and failover remain unverified.
 
 ### Real Connectors and Dataset Snapshots — Verified Locally
 

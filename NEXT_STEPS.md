@@ -4,7 +4,8 @@ Priorities are ordered by production risk and external dependencies.
 
 ## Completed Local Foundation
 
-- Isolated MariaDB migration/seed and all 54 automated tests.
+- Isolated MariaDB migration/seed and all 56 automated tests.
+- Database-backed shared notification outbox with two-process delivery, reconnect replay, retention pruning, and user/tenant isolation.
 - Signed CSRF protection for cookie mutations.
 - Real REST/JSON/CSV and read-only MySQL ingestion with encrypted credentials, validation, pagination, timeouts, snapshots, incremental checkpoints, schema drift, schedules, monitoring, previews, and tenant isolation.
 - Durable workflow jobs with atomic claims, idempotency, cron scheduling, retries, dead letters, stale-lease recovery, cancellation, and per-step execution state.
@@ -38,7 +39,7 @@ These results apply to the disposable local environment only.
 
 ## 4. Prepare Multi-Instance Infrastructure
 
-1. Move SSE fan-out to an authorized shared transport before running multiple application instances.
+1. Validate SSE reconnect behavior through the production load balancer, proxy idle timeouts, and high connection counts; the shared database outbox already passes local two-process acceptance.
 2. Validate managed database pooling, connection limits, migrations, and failover behavior.
 3. Configure HTTPS, proxy-aware rate limiting, log retention, metrics, alerts, and secret management.
 4. Automate backups and perform timed restore drills with documented recovery objectives.
@@ -58,4 +59,4 @@ These results apply to the disposable local environment only.
 2. Preserve the reviewed-migration workflow; never drop tables or use destructive/forced migration recovery.
 3. Initialize or restore Git metadata only through the authorized project path; never force-push.
 4. Save a website version only through the correct project identity, and distinguish version saving from public publishing.
-5. Update this file and `TEST_REPORT.md` after each verification stage; never convert blocked or skipped checks into passes without evidence.
+5. Upd

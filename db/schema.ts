@@ -3,6 +3,7 @@ import {
   varchar,
   text,
   int,
+  bigint,
   decimal,
   double,
   timestamp,
@@ -869,6 +870,19 @@ export const notifications = mysqlTable("notifications", {
   index("notif_user_idx").on(table.userId),
   index("notif_org_idx").on(table.organizationId),
   index("notif_read_idx").on(table.isRead),
+]);
+
+export const notificationEvents = mysqlTable("notification_events", {
+  id: bigint("id", { mode: "number", unsigned: true }).autoincrement().primaryKey(),
+  notificationId: varchar("notification_id", { length: 36 }).notNull().unique(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  payload: json("payload").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("notification_event_user_idx").on(table.userId, table.id),
+  index("notification_event_org_idx").on(table.organizationId, table.id),
+  index("notification_event_created_idx").on(table.createdAt),
 ]);
 
 export const emailDeliveries = mysqlTable("email_deliveries", {

@@ -8,8 +8,9 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | --- | --- | --- |
 | TypeScript | PASS | `npm run check` passed for frontend and server projects. |
 | ESLint | PASS | `npm run lint` completed with zero findings. |
-| Combined automated tests | PASS | **54 passed, 0 skipped** across nine files, with live integration enabled. |
-| Test database | PASS | Disposable local MariaDB; reviewed non-destructive migrations applied through the 66-table connector schema. No production data used. |
+| Combined automated tests | PASS | **56 passed, 0 skipped** across ten files, with live integration enabled. |
+| Test database | PASS | Disposable local MariaDB; reviewed non-destructive migrations applied through the 67-user-table shared-notification schema. No production data used. |
+| Multi-instance SSE | PASS (local) | Two real Node server processes shared database-backed events; cross-instance delivery, reconnect replay, and user/tenant isolation passed. |
 | Production build | PASS | Vite frontend and bundled esbuild server completed successfully. |
 | Standalone deploy artifact | PASS | Copied `dist/` and `package.json` without `node_modules`; server started and all 36 tests passed against it. |
 | Dependency security audit | PASS | `npm audit --audit-level=low`: zero vulnerabilities. |
@@ -17,7 +18,13 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | Authenticated browser matrix | PASS | **72/72 states** with zero axe violations, overflow, clipped controls, console errors, page errors, or failed requests. |
 | Local paced production smoke | PASS (limited scope) | 45/45 HTTP 200 responses in each of three scenarios, no network errors. Not production-scale certification. |
 
-## Automated Tests — 54 Passed
+## Automated Tests — 56 Passed
+
+### Shared multi-instance notifications — 2 passed
+
+- A real notification created through instance A arrived on a separate production server process on instance B through the shared database outbox.
+- Reconnecting with the numeric `Last-Event-ID` replayed the next persisted event once; heartbeats do not overwrite resume cursors.
+- Events are scoped to the intended user and organization, with transactional outbox state verified.
 
 ### External connectors and snapshots — 6 passed
 
@@ -164,7 +171,6 @@ Environment: one local production Node process with disposable MariaDB. These sh
 | --- | --- | --- |
 | SendGrid accepted delivery | BLOCKED | No authorized API credential or verified sender is configured. Local file-transport acceptance is not external delivery. |
 | Production existing-data preservation and restore | NOT RUN | Requires the actual production database, approved backup, and recovery procedure. |
-| Multi-instance SSE delivery | NOT RUN | Current implementation is in-process. |
 | Live PostgreSQL connector acceptance | NOT RUN | Provider code and validation exist, but no disposable PostgreSQL server has been exercised. |
 | Remaining external provider acceptance | NOT IMPLEMENTED | MSSQL, MongoDB, SQLite, Snowflake, BigQuery, Redshift, object stores, Google Sheets, webhooks, XML, Excel, and Parquet still require genuine provider-specific work. |
 | Production-scale load and long soak | NOT RUN | Requires production-like infrastructure and realistic sustained traffic. |
@@ -173,4 +179,4 @@ Environment: one local production Node process with disposable MariaDB. These sh
 
 ## Conclusion
 
-The local migration, live API, tenant-isolation, real-data browser, accessibility, responsive, standalone-artifact, dependency, and limited paced-production checks pass. External delivery and production-infrastructure acceptance remain explicitly open and must not be inferred from these results.
+The local migration, live API, tenant-isolation, real-data browser, accessibility, responsive, standalon

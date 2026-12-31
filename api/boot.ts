@@ -20,9 +20,11 @@ import { rateLimitMiddleware } from "./middleware/ratelimit";
 import { csrfMiddleware } from "./middleware/csrf";
 import { notificationRoutes } from "./routes/notifications";
 import { startBackgroundWorker } from "./services/jobs";
+import { startSharedNotificationTransport } from "./services/notifications";
 
 const app = new Hono();
 startBackgroundWorker();
+startSharedNotificationTransport();
 
 // ── Security headers
 app.use(securityHeaders());
@@ -100,7 +102,8 @@ if (env.isProduction) {
   app.use("/*", serveStatic({ root: "./dist/public" }));
   app.get("*", serveStatic({ path: "./dist/public/index.html" }));
 
-  serve({ fetch: app.fetch, port: 3000, hostname: "0.0.0.0" }, (info) => {
+  const port = Number(process.env.PORT || 3000);
+  serve({ fetch: app.fetch, port, hostname: "0.0.0.0" }, (info) => {
     log.info(`NexusOS production server listening on port ${info.port}`);
   });
 }

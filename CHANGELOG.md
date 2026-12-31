@@ -20,6 +20,9 @@
 - Dataset snapshot versions, persistent rows, tenant-scoped previews, refresh history, schedule controls, and connection monitoring UI.
 - Six connector tests, expanded tenant-denial checks, and five authenticated connector browser states.
 - Non-destructive connector migration expanding the disposable schema to 66 tables.
+- Transactional notification outbox for shared multi-instance SSE, local deduplication, numeric reconnect cursors, replay, and seven-day event pruning.
+- Two real-process integration tests covering cross-instance delivery, reconnect replay, and cross-user/tenant isolation; combined suite now has 56 passing tests.
+- MariaDB-compatible unsigned bigint outbox migration expanding the application schema to 67 tables.
 
 ### Verified
 
@@ -28,6 +31,7 @@
 - Durable idempotency, cron deduplication, backoff/dead-letter recovery, stale leases, cancellation, real one-time actions, and foreign-tenant execution denial pass against disposable MariaDB.
 - Live REST pagination, encrypted credentials, incremental snapshots, MariaDB reads/discovery, scheduling, failure history, resource limits, and new-route tenant denial pass; combined suite is 54 passed and 0 skipped.
 - Authenticated connector create/test/refresh/history/preview flows and five desktop/mobile light/dark states pass with zero axe violations, overflow, runtime errors, failed requests, or credential exposure.
+- Two real server processes pass shared SSE delivery, numeric reconnect replay, and cross-user/tenant isolation; the full suite is 56 passed and 0 skipped.
 - TypeScript, ESLint, production build, and the zero-vulnerability dependency audit pass after durable automation and connectors.
 - Local baseline, CSRF, identity, and durable-automation commits were created after staged secret scans. GitHub `main` was pushed and independently verified at commit `6502790`.
 

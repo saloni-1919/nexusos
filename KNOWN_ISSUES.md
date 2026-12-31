@@ -5,12 +5,12 @@ Last reviewed: 2026-12-31
 ## External Blockers
 
 1. **SendGrid not configured** — No authorized API key or verified sender is available. The local file transport passes, but actual SendGrid acceptance and recipient delivery remain unverified and must not be inferred from local `sent` states.
-2. **Production-like infrastructure unavailable** — HTTPS behavior, managed database pooling, multi-instance SSE, backup recovery, failover, and production-scale performance have not been validated.
+2. **Production-like infrastructure unavailable** — Local two-process SSE passes, but HTTPS behavior, managed database pooling, backup recovery, load-balancer/failover behavior, and production-scale performance have not been validated.
 3. **Production data acceptance is separate** — Local migration and disposable-data tests pass, but no claim is made about an actual production database, existing-data preservation, or restore readiness.
 
 ## High Priority
 
-4. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
+4. **Shared SSE production scale is unmeasured** — Two-process database-outbox delivery and replay pass locally. Load-balancer sticky-session requirements, high connection counts, database polling load, proxy timeouts, and failover remain unverified.
 5. **Connector coverage is bounded** — REST/JSON/CSV over HTTP and read-only MySQL pass locally; PostgreSQL is implemented but has no live server acceptance in this workspace. MSSQL, MongoDB, SQLite, Snowflake, BigQuery, Redshift, object stores, Google Sheets, webhooks, XML, Excel, and Parquet still require genuine provider implementations and tests. Simulation remains a separate no-action mode.
 6. **External account-email delivery is unverified** — MFA, verification, and recovery pass locally with the file transport. SendGrid-dependent production delivery remains blocked until configured and tested.
 7. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
@@ -50,4 +50,5 @@ Last reviewed: 2026-12-31
 - Added signed CSRF protection and live rejection/acceptance coverage for cookie mutations.
 - Completed local MFA, email verification, password recovery, recovery codes, and reset-session revocation.
 - Added durable workflow jobs, real notification/task actions, cron schedules, idempotency, retries, dead letters, stale-lease recovery, cancellation, and per-step state.
-- Added real REST/JSON/CSV and read-only MySQL ingestion, encrypted credentials, snapshots, incremental checkpoints, schedules, monitoring, previews, and schema drift; combined suite is now 54 passed and 0 skipped, with five connector browser states also passing.
+- Added real REST/JSON/CSV and read-only MySQL ingestion, encrypted credentials, snapshots, incremental checkpoints, schedules, monitoring, previews, and schema drift, with five connector browser states passing.
+- Added transactional shared SSE outbox delivery, numeric reconnect replay, retention pruning, and two-process user/tenant isolation; combined suite is now 56 passed and 0 skipped.

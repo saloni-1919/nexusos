@@ -1,7 +1,7 @@
 import { and, asc, eq, lte } from "drizzle-orm";
 import { CronExpressionParser } from "cron-parser";
 import { createId } from "@paralleldrive/cuid2";
-import { backgroundJobs, notifications, projectTasks, projects, workflowExecutionSteps, workflowExecutions, workflows } from "@db/schema";
+import { backgroundJobs, notificationEvents, notifications, projectTasks, projects, workflowExecutionSteps, workflowExecutions, workflows } from "@db/schema";
 import { getDb } from "../queries/connection";
 import { randomToken } from "./crypto";
 import { publishNotification, type RealtimeNotification } from "./notifications";
@@ -160,6 +160,7 @@ async function executeWorkflowJob(job: Job) {
     }
 
     let notification: RealtimeNotification | null = null;
+    let notificationEventId = 0;
     try {
       const output = await db.transaction(async (tx) => {
         await tx.insert(workflowExecutionSteps).values({
@@ -182,7 +183,14 @@ async function executeWorkflowJob(job: Job) {
             type, category, title, body,
           });
           notification = { id: notificationId, userId, organizationId: workflow.organizationId, type, category, title, body: body || undefined, createdAt: new Date() };
-          result = { notificationId };
+          const [event] = await tx.insert(notificationEvents).values({
+            notificationId,
+            userId,
+            organizationId: workflow.organizationId,
+            payload: notification,
+          }).$returningId();
+          notificationEventId = event.id;
+          result = { notificationId, notificationEventId: event.id };
         } else if (["create_task", "assign_task"].includes(step.action)) {
           const projectId = text(step.config, "projectId");
           if (!projectId) throw new Error("Task action requires projectId");
@@ -210,7 +218,7 @@ async function executeWorkflowJob(job: Job) {
         }).where(and(eq(workflowExecutionSteps.executionId, executionId), eq(workflowExecutionSteps.stepKey, step.key)));
         return result;
       });
-      if (notification) publishNotification(notification);
+      if (notification) publishNotification(notification, notificationEventId);
       results.push(output);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Workflow step failed";
