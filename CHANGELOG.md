@@ -22,7 +22,7 @@
 - CSRF rejection/acceptance, token replay rejection, MFA login, recovery-code replay rejection, encrypted/hash-only storage, and reset-session revocation pass against disposable MariaDB.
 - Durable idempotency, cron deduplication, backoff/dead-letter recovery, stale leases, cancellation, real one-time actions, and foreign-tenant execution denial pass against disposable MariaDB.
 - TypeScript, ESLint, production build, and the zero-vulnerability dependency audit pass after durable automation.
-- Local baseline, CSRF, and identity commits were created after staged secret scans. GitHub push is blocked by missing authorized credentials.
+- Local baseline, CSRF, identity, and durable-automation commits were created after staged secret scans. GitHub `main` was pushed and independently verified at commit `6502790`.
 
 ## Unreleased — 2026-12-28
 

@@ -31,7 +31,7 @@ Last reviewed: 2026-12-31
 
 ## Delivery Constraints
 
-18. **GitHub push is credential-blocked** — Verified baseline, CSRF, and identity commits exist locally. The remote has not changed because this session has no authorized GitHub credential. Never force-push.
+18. **GitHub credentials remain session-scoped** — Baseline, CSRF, identity, and durable-automation commits were pushed and verified on remote `main`. Future pushes still require an authorized credential. Never force-push.
 19. **No publish has occurred** — Local verification does not mean the application is publicly deployed or published.
 
 ## Resolved in This Continuation
