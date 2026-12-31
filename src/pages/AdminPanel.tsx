@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/auth";
 import SystemMonitor from "@/components/admin/SystemMonitor";
+import { apiFetch } from "@/lib/csrf";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -52,7 +53,7 @@ export default function AdminPanel() {
   const fetchOverview = async () => {
     setLoading(l => ({ ...l, overview: true }));
     try {
-      const res = await fetch(`${API_BASE}/api/admin/overview`, { credentials: "include" });
+      const res = await apiFetch(`${API_BASE}/api/admin/overview`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setStats(data.stats);
@@ -65,7 +66,7 @@ export default function AdminPanel() {
   const fetchUsers = async () => {
     setLoading(l => ({ ...l, users: true }));
     try {
-      const res = await fetch(`${API_BASE}/api/admin/users?page=${page}&search=${search}`, { credentials: "include" });
+      const res = await apiFetch(`${API_BASE}/api/admin/users?page=${page}&search=${search}`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setUsers(data.items);
@@ -78,7 +79,7 @@ export default function AdminPanel() {
   const fetchOrgs = async () => {
     setLoading(l => ({ ...l, orgs: true }));
     try {
-      const res = await fetch(`${API_BASE}/api/admin/organizations?page=${page}`, { credentials: "include" });
+      const res = await apiFetch(`${API_BASE}/api/admin/organizations?page=${page}`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setOrgs(data.items);
@@ -91,7 +92,7 @@ export default function AdminPanel() {
   const fetchAudit = async () => {
     setLoading(l => ({ ...l, audit: true }));
     try {
-      const res = await fetch(`${API_BASE}/api/admin/audit-logs?page=${page}`, { credentials: "include" });
+      const res = await apiFetch(`${API_BASE}/api/admin/audit-logs?page=${page}`, { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         setAuditLogs(data.items);
@@ -102,7 +103,7 @@ export default function AdminPanel() {
   };
 
   const updateUserStatus = async (id: string, status: string) => {
-    await fetch(`${API_BASE}/api/admin/users/${id}/status`, {
+    await apiFetch(`${API_BASE}/api/admin/users/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -112,7 +113,7 @@ export default function AdminPanel() {
   };
 
   const updateOrgStatus = async (id: string, status: string) => {
-    await fetch(`${API_BASE}/api/admin/organizations/${id}/status`, {
+    await apiFetch(`${API_BASE}/api/admin/organizations/${id}/status`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -129,7 +130,7 @@ export default function AdminPanel() {
       enterprise: { maxUsers: 500, maxWorkspaces: 50, maxStorage: 102400 },
     };
     const limits = planLimits[plan] || planLimits.free;
-    await fetch(`${API_BASE}/api/admin/organizations/${id}/plan`, {
+    await apiFetch(`${API_BASE}/api/admin/organizations/${id}/plan`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

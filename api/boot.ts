@@ -17,6 +17,7 @@ import adminRoutes from "./routes/admin";
 import { authMiddleware } from "./middleware/auth";
 import { securityHeaders } from "./middleware/security";
 import { rateLimitMiddleware } from "./middleware/ratelimit";
+import { csrfMiddleware } from "./middleware/csrf";
 import { notificationRoutes } from "./routes/notifications";
 
 const app = new Hono();
@@ -53,6 +54,7 @@ app.use(
       "X-Request-Id",
       "X-Organization-Id",
       "X-Workspace-Id",
+      "X-CSRF-Token",
     ],
     credentials: true,
     maxAge: 86400,
@@ -68,6 +70,9 @@ app.get("/api/health", (c) => c.json({ ok: true, ts: Date.now() }));
 
 // ── Client log sink ──────────────────────────────────────────
 app.post("/api/log", handleClientLog);
+
+// ── CSRF protection for cookie-authenticated mutations ───────
+app.use("/api/*", csrfMiddleware);
 
 // ── Auth middleware for all /api/* routes ────────────────────
 app.use("/api/*", authMiddleware);

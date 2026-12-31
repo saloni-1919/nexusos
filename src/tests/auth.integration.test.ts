@@ -187,11 +187,41 @@ describe.skipIf(!runIntegration).sequential("live authentication and tenant cont
     });
   });
 
-  it("revokes the session on logout", async () => {
+  it("enforces CSRF protection for cookie mutations and revokes valid sessions", async () => {
     const logoutSession = await login(emailA);
-    const logoutResponse = await fetch(`${API}/auth/logout`, {
+    const missingTokenResponse = await fetch(`${API}/auth/logout`, {
       method: "POST",
       headers: { Cookie: logoutSession.cookie },
+    });
+    expect(missingTokenResponse.status).toBe(403);
+
+    const csrfResponse = await fetch(`${API}/auth/csrf`);
+    const { token } = await responseJson<{ token: string }>(csrfResponse);
+    const cookie = `${logoutSession.cookie}; nexus_csrf=${encodeURIComponent(token)}`;
+
+    const invalidTokenResponse = await fetch(`${API}/auth/logout`, {
+      method: "POST",
+      headers: { Cookie: cookie, "X-CSRF-Token": "invalid" },
+    });
+    expect(invalidTokenResponse.status).toBe(403);
+
+    const crossSiteResponse = await fetch(`${API}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        "X-CSRF-Token": token,
+        Origin: "https://attacker.example",
+      },
+    });
+    expect(crossSiteResponse.status).toBe(403);
+
+    const logoutResponse = await fetch(`${API}/auth/logout`, {
+      method: "POST",
+      headers: {
+        Cookie: cookie,
+        "X-CSRF-Token": token,
+        Origin: "http://localhost:3000",
+      },
     });
     expect(logoutResponse.status).toBe(200);
 
@@ -199,6 +229,13 @@ describe.skipIf(!runIntegration).sequential("live authentication and tenant cont
       headers: { Authorization: `Bearer ${logoutSession.session.token}` },
     });
     expect((await responseJson<MeResponse>(meResponse)).user).toBeNull();
+
+    const bearerSession = await login(emailA);
+    const bearerLogout = await fetch(`${API}/auth/logout`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearerSession.session.token}` },
+    });
+    expect(bearerLogout.status).toBe(200);
   });
 
   it("keeps tenant B's session independent", async () => {

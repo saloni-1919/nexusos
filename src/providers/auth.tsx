@@ -6,6 +6,7 @@ import {
   useCallback,
   type ReactNode,
 } from "react";
+import { apiFetch } from "@/lib/csrf";
 
 interface User {
   id: string;
@@ -71,7 +72,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/auth/me`, {
+      const res = await apiFetch(`${API_BASE}/api/auth/me`, {
         credentials: "include",
       });
       if (res.ok) {
@@ -107,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refreshUser]);
 
   const login = async (email: string, password: string) => {
-    const res = await fetch(`${API_BASE}/api/auth/login`, {
+    const res = await apiFetch(`${API_BASE}/api/auth/login`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
@@ -142,7 +143,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     name: string;
     organizationName?: string;
   }) => {
-    const res = await fetch(`${API_BASE}/api/auth/register`, {
+    const res = await apiFetch(`${API_BASE}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -156,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await fetch(`${API_BASE}/api/auth/logout`, {
+    await apiFetch(`${API_BASE}/api/auth/logout`, {
       method: "POST",
       credentials: "include",
     });
@@ -176,7 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const switchOrganization = async (orgId: string) => {
-    const res = await fetch(`${API_BASE}/api/auth/switch-org`, {
+    const res = await apiFetch(`${API_BASE}/api/auth/switch-org`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",

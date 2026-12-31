@@ -6,6 +6,8 @@
  * demo keeps working without a backend.
  */
 
+import { apiFetch } from './csrf'
+
 export const API_BASE: string | null = import.meta.env.VITE_API_BASE_URL ?? null
 
 export interface ApiError {
@@ -25,7 +27,7 @@ export class ApiRequestError extends Error {
 
 async function request<T>(method: string, path: string, body?: unknown, token?: string): Promise<T> {
   if (!API_BASE) throw new ApiRequestError(0, 'NO_BACKEND', 'No backend configured')
-  const res = await fetch(`${API_BASE}${path}`, {
+  const res = await apiFetch(`${API_BASE}${path}`, {
     method,
     headers: {
       ...(body !== undefined ? { 'content-type': 'application/json' } : {}),

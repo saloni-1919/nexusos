@@ -23,8 +23,15 @@ import { getDb } from "../queries/connection";
 import { memberships, auditLogs } from "@db/schema";
 import { and, eq } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { issueCsrfToken, setCsrfCookie } from "../middleware/csrf";
 
 const auth = new Hono<{ Variables: { auth: AuthContext } }>();
+
+auth.get("/csrf", (c) => {
+  const token = issueCsrfToken();
+  setCsrfCookie(c, token);
+  return c.json({ token });
+});
 
 // Seed roles on first use
 let rolesSeeded = false;

@@ -5,6 +5,7 @@ import { createTRPCReact } from "@trpc/react-query";
 import type { inferRouterInputs, inferRouterOutputs } from "@trpc/server";
 import superjson from "superjson";
 import type { AppRouter } from "../../api/router";
+import { apiFetch } from "@/lib/csrf";
 
 export const trpc = createTRPCReact<AppRouter>();
 export type RouterInputs = inferRouterInputs<AppRouter>;
@@ -26,6 +27,7 @@ export function TRPCProvider({ children }: { children: React.ReactNode }) {
         httpBatchLink({
           transformer: superjson,
           url: `${API_BASE}/api/trpc`,
+          fetch: (input, init) => apiFetch(input, init),
           headers() {
             const token = localStorage.getItem("nexus_session") || "";
             const orgId = localStorage.getItem("nexus-org") || "";
