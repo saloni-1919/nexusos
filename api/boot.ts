@@ -19,8 +19,10 @@ import { securityHeaders } from "./middleware/security";
 import { rateLimitMiddleware } from "./middleware/ratelimit";
 import { csrfMiddleware } from "./middleware/csrf";
 import { notificationRoutes } from "./routes/notifications";
+import { startBackgroundWorker } from "./services/jobs";
 
 const app = new Hono();
+startBackgroundWorker();
 
 // ── Security headers
 app.use(securityHeaders());

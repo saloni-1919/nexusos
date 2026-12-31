@@ -15,7 +15,7 @@ No module is considered production-complete merely because its files exist.
 - Dependency installation and lockfile restoration: **PASS**.
 - TypeScript frontend and server checks: **PASS**.
 - ESLint: **PASS**, zero findings.
-- Combined Vitest run: **43 passed, 0 skipped** across seven test files.
+- Combined Vitest run: **48 passed, 0 skipped** across eight test files.
 - Disposable MariaDB test environment: **PASS**; reviewed initial migration for 59 tables applied and seed completed.
 - Live authentication integration: **11/11 passed**.
 - Live two-tenant business isolation: **9/9 passed**.
@@ -66,6 +66,14 @@ No module is considered production-complete merely because its files exist.
 - Registration, login, MFA challenge, verification, recovery, and security-settings interfaces are connected.
 - Seven live identity tests pass, including token replay rejection, recovery-code replay rejection, encrypted/hash-only storage, and old-session revocation.
 - Local file email acceptance is tested; SendGrid provider acceptance remains external and blocked.
+
+### Durable Automation — Verified Locally
+
+- Database-backed jobs use atomic `FOR UPDATE SKIP LOCKED` claims, idempotency keys, bounded attempts, exponential backoff, dead-letter states, and stale lease recovery.
+- Workflow execution and per-step state persist across worker cycles. Duplicate manual and cron schedules return the original execution.
+- Real notification and project-task actions commit transactionally with their step records; simulation remains an explicit no-action mode.
+- Cancellation, manual retry, cron validation, organization-scoped job history, and foreign execution/step denial are connected.
+- Five durability tests plus updated tenant workflow acceptance pass. External connector actions remain a separate milestone.
 
 ### Application Shell and Performance
 

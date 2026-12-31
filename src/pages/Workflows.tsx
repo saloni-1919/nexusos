@@ -59,7 +59,7 @@ export default function Workflows() {
   const { data: workflowDetail, isLoading: detailLoading } =
     trpc.workflow.get.useQuery(
       { id: selectedWorkflow?.id || "" },
-      { enabled: detailOpen && !!selectedWorkflow },
+      { enabled: detailOpen && !!selectedWorkflow, refetchInterval: detailOpen ? 2000 : false },
     );
 
   const createWf = trpc.workflow.create.useMutation({
@@ -76,6 +76,12 @@ export default function Workflows() {
   });
   const toggleWf = trpc.workflow.update.useMutation({
     onSuccess: () => utils.workflow.list.invalidate(),
+  });
+  const retryWf = trpc.workflow.retryExecution.useMutation({
+    onSuccess: () => utils.workflow.get.invalidate(),
+  });
+  const cancelWf = trpc.workflow.cancelExecution.useMutation({
+    onSuccess: () => utils.workflow.get.invalidate(),
   });
 
   const [newWf, setNewWf] = useState<{
@@ -200,20 +206,31 @@ export default function Workflows() {
               <p className="text-sm text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">
                 {wf.description || "No description"}
               </p>
-              <div className="mt-3 flex gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
                 <Button
                   size="sm"
                   variant="outline"
                   disabled={executeWf.isPending}
                   onClick={(e) => {
                     e.stopPropagation();
-                    executeWf.mutate({ id: wf.id });
+                    executeWf.mutate({ id: wf.id, mode: "execute" });
                   }}
                 >
                   <Play className="w-3 h-3 mr-1" />{" "}
                   {executeWf.variables?.id === wf.id && executeWf.isPending
-                    ? "Running…"
-                    : "Simulate run"}
+                    ? "Queueing…"
+                    : "Run"}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={executeWf.isPending}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    executeWf.mutate({ id: wf.id, mode: "simulate" });
+                  }}
+                >
+                  Simulate
                 </Button>
                 <Button
                   size="sm"
@@ -264,8 +281,7 @@ export default function Workflows() {
             <div>
               <h4 className="font-medium text-sm">Recent Executions</h4>
               <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                The current runner simulates execution and performs no external
-                actions.
+                Runs are durably queued with retries and persistent steps. Simulation is available separately and performs no actions.
               </p>
             </div>
             <Table>
@@ -274,13 +290,14 @@ export default function Workflows() {
                   <TableHead>Status</TableHead>
                   <TableHead>Started</TableHead>
                   <TableHead>Completed</TableHead>
+                  <TableHead>Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {detailLoading && (
                   <TableRow>
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="py-6 text-center text-sm text-slate-500 dark:text-slate-400"
                     >
                       Loading executions…
@@ -290,7 +307,7 @@ export default function Workflows() {
                 {!detailLoading && workflowDetail?.executions.length === 0 && (
                   <TableRow>
                     <TableCell
-                      colSpan={3}
+                      colSpan={4}
                       className="py-6 text-center text-sm text-slate-500 dark:text-slate-400"
                     >
                       No executions recorded
@@ -324,6 +341,14 @@ export default function Workflows() {
                     </TableCell>
                     <TableCell className="text-sm text-slate-500 dark:text-slate-400">
                       {formatDate(execution.completedAt)}
+                    </TableCell>
+                    <TableCell>
+                      {execution.status === "failed" && (
+                        <Button size="sm" variant="outline" aria-label={`Retry execution ${execution.id}`} disabled={retryWf.isPending} onClick={() => retryWf.mutate({ executionId: execution.id })}>Retry</Button>
+                      )}
+                      {["pending", "running"].includes(execution.status) && (
+                        <Button size="sm" variant="ghost" aria-label={`Cancel execution ${execution.id}`} disabled={cancelWf.isPending} onClick={() => cancelWf.mutate({ executionId: execution.id })}>Cancel</Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

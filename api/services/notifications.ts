@@ -20,10 +20,14 @@ export function subscribeToNotifications(userId: string, listener: (notification
   return () => hub.off(event, listener);
 }
 
+export function publishNotification(notification: RealtimeNotification) {
+  hub.emit(`notification:${notification.userId}`, notification);
+}
+
 export async function createNotification(input: Omit<RealtimeNotification, "id" | "createdAt">) {
   const id = createId();
   await getDb().insert(notifications).values({ ...input, id });
   const notification = { ...input, id, createdAt: new Date() };
-  hub.emit(`notification:${input.userId}`, notification);
+  publishNotification(notification);
   return notification;
 }

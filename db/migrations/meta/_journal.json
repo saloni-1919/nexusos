@@ -15,6 +15,13 @@
       "when": 1798687171458,
       "tag": "0001_sudden_warhawk",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "5",
+      "when": 1798688138526,
+      "tag": "0002_sharp_leech",
+      "breakpoints": true
     }
   ]
 }

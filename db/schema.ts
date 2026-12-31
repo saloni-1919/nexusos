@@ -721,7 +721,30 @@ export const workflows = mysqlTable("workflows", {
 export const workflowExecutions = mysqlTable("workflow_executions", {
   id: varchar("id", { length: 36 }).primaryKey(),
   workflowId: varchar("workflow_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }),
   status: mysqlEnum("status", ["pending", "running", "completed", "failed", "cancelled"]).notNull().default("pending"),
+  mode: mysqlEnum("mode", ["execute", "simulate"]).notNull().default("execute"),
+  idempotencyKey: varchar("idempotency_key", { length: 255 }).unique(),
+  attempt: int("attempt").notNull().default(0),
+  input: json("input").$type<unknown>(),
+  output: json("output").$type<unknown>(),
+  error: text("error"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  cancelRequestedAt: timestamp("cancel_requested_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("wfe_wf_idx").on(table.workflowId),
+  index("wfe_status_idx").on(table.status),
+  index("wfe_org_idx").on(table.organizationId),
+]);
+
+export const workflowExecutionSteps = mysqlTable("workflow_execution_steps", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  executionId: varchar("execution_id", { length: 36 }).notNull(),
+  stepKey: varchar("step_key", { length: 100 }).notNull(),
+  actionType: varchar("action_type", { length: 100 }).notNull(),
+  status: mysqlEnum("status", ["pending", "running", "completed", "failed", "skipped"]).notNull().default("pending"),
   input: json("input").$type<unknown>(),
   output: json("output").$type<unknown>(),
   error: text("error"),
@@ -729,8 +752,34 @@ export const workflowExecutions = mysqlTable("workflow_executions", {
   completedAt: timestamp("completed_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 }, (table) => [
-  index("wfe_wf_idx").on(table.workflowId),
-  index("wfe_status_idx").on(table.status),
+  uniqueIndex("workflow_execution_step_key_idx").on(table.executionId, table.stepKey),
+  index("workflow_execution_step_status_idx").on(table.status),
+]);
+
+export const backgroundJobs = mysqlTable("background_jobs", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  type: varchar("type", { length: 100 }).notNull(),
+  payload: json("payload").$type<Record<string, unknown>>().notNull(),
+  organizationId: varchar("organization_id", { length: 36 }),
+  workspaceId: varchar("workspace_id", { length: 36 }),
+  status: mysqlEnum("status", ["queued", "running", "completed", "failed", "dead_letter", "cancelled"]).notNull().default("queued"),
+  priority: int("priority").notNull().default(100),
+  attempts: int("attempts").notNull().default(0),
+  maxAttempts: int("max_attempts").notNull().default(5),
+  runAt: timestamp("run_at").notNull().defaultNow(),
+  lockedAt: timestamp("locked_at"),
+  lockedBy: varchar("locked_by", { length: 100 }),
+  completedAt: timestamp("completed_at"),
+  lastError: text("last_error"),
+  idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull().unique(),
+  result: json("result").$type<unknown>(),
+  createdBy: varchar("created_by", { length: 36 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+}, (table) => [
+  index("background_job_claim_idx").on(table.status, table.runAt, table.priority),
+  index("background_job_org_idx").on(table.organizationId, table.createdAt),
+  index("background_job_lock_idx").on(table.lockedAt),
 ]);
 
 // ── 12. NOTIFICATIONS ───────────────────────────────────────

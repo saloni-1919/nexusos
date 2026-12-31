@@ -275,16 +275,24 @@ describe.skipIf(!runIntegration).sequential("cross-tenant business module accept
   });
 
   it("runs and records authorized workflows but rejects foreign execution and history", async () => {
-    const execution = await success<{ status: string }>(await callTrpc(a, "workflow.execute", { id: workflowId, input: { test: true } }, "mutation"));
-    expect(execution.status).toBe("completed");
-    const history = await success<Array<{ status: string; output: { simulated: boolean } }>>(await callTrpc(a, "workflow.executions", { workflowId }));
+    const execution = await success<{ executionId: string; status: string }>(await callTrpc(a, "workflow.execute", { id: workflowId, input: { test: true }, idempotencyKey: `tenant-${runId}` }, "mutation"));
+    expect(execution.executionId).toBeTruthy();
+    let history: Array<{ status: string; output: { simulated: boolean } }> = [];
+    for (let attempt = 0; attempt < 30; attempt += 1) {
+      history = await success<Array<{ status: string; output: { simulated: boolean } }>>(await callTrpc(a, "workflow.executions", { workflowId }));
+      if (history[0]?.status === "completed") break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
     expect(history[0]?.status).toBe("completed");
-    expect(history[0]?.output.simulated).toBe(true);
+    expect(history[0]?.output.simulated).toBe(false);
 
     await denied(await callTrpc(b, "workflow.get", { id: workflowId }));
     await denied(await callTrpc(b, "workflow.update", { id: workflowId, name: "Tenant B workflow" }, "mutation"));
     await denied(await callTrpc(b, "workflow.execute", { id: workflowId }, "mutation"));
     await denied(await callTrpc(b, "workflow.executions", { workflowId }));
+    await denied(await callTrpc(b, "workflow.cancelExecution", { executionId: execution.executionId }, "mutation"));
+    await denied(await callTrpc(b, "workflow.retryExecution", { executionId: execution.executionId }, "mutation"));
+    await denied(await callTrpc(b, "workflow.executionSteps", { executionId: execution.executionId }));
   });
 
   it("keeps notifications and email invitations isolated", async () => {

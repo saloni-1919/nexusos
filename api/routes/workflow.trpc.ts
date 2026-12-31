@@ -1,14 +1,15 @@
 import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { workflows, workflowExecutions } from "@db/schema";
-import { eq, desc } from "drizzle-orm";
+import { backgroundJobs, workflows, workflowExecutionSteps, workflowExecutions } from "@db/schema";
+import { and, eq, desc } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
 import { TRPCError } from "@trpc/server";
 import {
   assertOrganizationMember,
   assertWorkspaceAccess,
 } from "../services/tenant";
+import { cancelWorkflowExecution, enqueueWorkflow, retryWorkflowExecution, validateCronExpression } from "../services/jobs";
 
 async function findAuthorizedWorkflow(workflowId: string, userId: string) {
   const [workflow] = await getDb()
@@ -20,6 +21,14 @@ async function findAuthorizedWorkflow(workflowId: string, userId: string) {
     throw new TRPCError({ code: "NOT_FOUND", message: "Workflow not found" });
   await assertOrganizationMember(userId, workflow.organizationId);
   return workflow;
+}
+
+async function findAuthorizedExecution(executionId: string, userId: string) {
+  const [execution] = await getDb().select().from(workflowExecutions)
+    .where(eq(workflowExecutions.id, executionId)).limit(1);
+  if (!execution) throw new TRPCError({ code: "NOT_FOUND", message: "Workflow execution not found" });
+  await findAuthorizedWorkflow(execution.workflowId, userId);
+  return execution;
 }
 
 export const workflowRouter = createRouter({
@@ -83,6 +92,9 @@ export const workflowRouter = createRouter({
         input.organizationId,
         input.workspaceId,
       );
+      if (input.trigger === "scheduled" && (!input.schedule || !validateCronExpression(input.schedule))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A valid cron schedule is required" });
+      }
       const db = getDb();
       const id = createId();
       await db.insert(workflows).values({
@@ -108,7 +120,12 @@ export const workflowRouter = createRouter({
       }),
     )
     .mutation(async ({ input, ctx }) => {
-      await findAuthorizedWorkflow(input.id, ctx.auth.user!.id);
+      const workflow = await findAuthorizedWorkflow(input.id, ctx.auth.user!.id);
+      const trigger = input.trigger ?? workflow.trigger;
+      const schedule = input.schedule ?? workflow.schedule;
+      if (trigger === "scheduled" && (!schedule || !validateCronExpression(schedule))) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "A valid cron schedule is required" });
+      }
       const db = getDb();
       const { id, ...data } = input;
       await db.update(workflows).set(data).where(eq(workflows.id, id));
@@ -120,36 +137,20 @@ export const workflowRouter = createRouter({
       z.object({
         id: z.string(),
         input: z.record(z.string(), z.unknown()).optional(),
+        mode: z.enum(["execute", "simulate"]).default("execute"),
+        idempotencyKey: z.string().min(8).max(255).optional(),
       }),
     )
     .mutation(async ({ input, ctx }) => {
-      await findAuthorizedWorkflow(input.id, ctx.auth.user!.id);
-      const db = getDb();
-
-      const execId = createId();
-      await db.insert(workflowExecutions).values({
-        id: execId,
-        workflowId: input.id,
-        status: "running",
-        input: input.input,
-        startedAt: new Date(),
+      const workflow = await findAuthorizedWorkflow(input.id, ctx.auth.user!.id);
+      const { execution, created } = await enqueueWorkflow({
+        workflow,
+        mode: input.mode,
+        payload: input.input,
+        idempotencyKey: input.idempotencyKey,
+        createdBy: ctx.auth.user!.id,
       });
-
-      // The current runner is explicitly a simulation; it performs no external actions.
-      await new Promise((r) => setTimeout(r, 500));
-      await db
-        .update(workflowExecutions)
-        .set({
-          status: "completed",
-          completedAt: new Date(),
-          output: {
-            simulated: true,
-            message: "Simulation completed; no external actions were performed",
-          },
-        })
-        .where(eq(workflowExecutions.id, execId));
-
-      return { executionId: execId, status: "completed" };
+      return { executionId: execution.id, status: execution.status, idempotentReplay: !created };
     }),
 
   executions: authedQuery
@@ -167,4 +168,30 @@ export const workflowRouter = createRouter({
         .where(eq(workflowExecutions.workflowId, input.workflowId))
         .orderBy(desc(workflowExecutions.createdAt));
     }),
+
+  executionSteps: authedQuery.input(z.object({ executionId: z.string() })).query(async ({ input, ctx }) => {
+    await findAuthorizedExecution(input.executionId, ctx.auth.user!.id);
+    return getDb().select().from(workflowExecutionSteps)
+      .where(eq(workflowExecutionSteps.executionId, input.executionId))
+      .orderBy(workflowExecutionSteps.createdAt);
+  }),
+
+  cancelExecution: authedMutation.input(z.object({ executionId: z.string() })).mutation(async ({ input, ctx }) => {
+    await findAuthorizedExecution(input.executionId, ctx.auth.user!.id);
+    await cancelWorkflowExecution(input.executionId);
+    return { ok: true };
+  }),
+
+  retryExecution: authedMutation.input(z.object({ executionId: z.string() })).mutation(async ({ input, ctx }) => {
+    await findAuthorizedExecution(input.executionId, ctx.auth.user!.id);
+    const result = await retryWorkflowExecution(input.executionId);
+    return { jobId: result.job.id, status: result.job.status };
+  }),
+
+  jobs: authedQuery.input(z.object({ organizationId: z.string() })).query(async ({ input, ctx }) => {
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
+    return getDb().select().from(backgroundJobs)
+      .where(and(eq(backgroundJobs.organizationId, input.organizationId)))
+      .orderBy(desc(backgroundJobs.createdAt)).limit(100);
+  }),
 });
