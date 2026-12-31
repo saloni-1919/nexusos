@@ -4,6 +4,7 @@ import { AuthProvider, useAuth } from "@/providers/auth";
 import { TRPCProvider } from "@/providers/trpc";
 import Layout from "@/components/Layout";
 import { Toaster } from "sonner";
+import { appSurface, isAdminSurface, isCustomerSurface, surfaceHome } from "@/lib/surface";
 
 const Home = lazy(() => import("@/pages/Home"));
 const Login = lazy(() => import("@/pages/Login"));
@@ -59,7 +60,7 @@ function AdminRoute({ children }: { children: ReactNode }) {
       </div>
     );
   if (!isAuthenticated) return <Navigate to="/login" replace />;
-  if (!isSuperAdmin) return <Navigate to="/dashboard" replace />;
+  if (!isSuperAdmin) return <Navigate to={isAdminSurface ? "/login" : "/dashboard"} replace />;
   return <>{children}</>;
 }
 
@@ -67,14 +68,15 @@ function AppRoutes() {
   return (
     <Suspense fallback={<RouteLoading />}>
       <Routes>
-        <Route path="/" element={<Home />} />
+        <Route path="/" element={appSurface === "full" ? <Home /> : <Navigate to={surfaceHome} replace />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        {!isAdminSurface && <Route path="/register" element={<Register />} />}
         <Route path="/verify-email" element={<VerifyEmail />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<Layout />}>
           <Route path="/settings" element={<ProtectedRoute><SecuritySettings /></ProtectedRoute>} />
+          {!isAdminSurface && (<>
           <Route
             path="/dashboard"
             element={
@@ -179,6 +181,8 @@ function AppRoutes() {
               </ProtectedRoute>
             }
           />
+          </>)}
+          {!isCustomerSurface && (
           <Route
             path="/admin"
             element={
@@ -187,6 +191,8 @@ function AppRoutes() {
               </AdminRoute>
             }
           />
+          )}
+          {appSurface !== "full" && <Route path="*" element={<Navigate to={surfaceHome} replace />} />}
         </Route>
       </Routes>
     </Suspense>

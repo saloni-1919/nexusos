@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AlertCircle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { isAdminSurface, surfaceHome } from "@/lib/surface";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -38,7 +39,7 @@ export default function Login() {
         }
       }
       if (inviteToken) await acceptInvitation.mutateAsync({ token: inviteToken });
-      navigate("/dashboard");
+      navigate(surfaceHome);
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Invalid credentials");
     } finally {
@@ -86,9 +87,11 @@ export default function Login() {
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {challengeToken ? "Verifying..." : "Signing in..."}</> : challengeToken ? "Verify and sign in" : "Sign In"}
             </Button>
           </form>
-          <p className="text-center text-sm text-slate-300 mt-4">
-            Don&apos;t have an account? <Link to={`/register${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`} className="text-blue-300 underline">Sign up</Link>
-          </p>
+          {!isAdminSurface && (
+            <p className="text-center text-sm text-slate-300 mt-4">
+              Don&apos;t have an account? <Link to={`/register${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`} className="text-blue-300 underline">Sign up</Link>
+            </p>
+          )}
         </CardContent>
       </Card>
     </div>

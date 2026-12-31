@@ -8,6 +8,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build && npm run build:server",
+    "build:admin": "BUILD_OUT_DIR=dist/admin VITE_APP_SURFACE=admin vite build",
+    "build:customer": "BUILD_OUT_DIR=dist/customer VITE_APP_SURFACE=customer vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "deploy": "npm run build && gh-pages -d dist",

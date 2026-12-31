@@ -1,0 +1,75 @@
+# Three independent application services from one repository.
+# The existing GitHub Pages marketing site is intentionally not managed here.
+services:
+  - type: web
+    name: nexusos-api-saloni
+    runtime: node
+    plan: free
+    numInstances: 1
+    buildCommand: npm ci --legacy-peer-deps && npm run build
+    startCommand: npm run db:migrate && npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: APP_ID
+        value: nexusos
+      - key: APP_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPER_ADMIN_EMAIL
+        sync: false
+      - key: EMAIL_TRANSPORT
+        value: file
+      - key: EMAIL_OUTBOX_DIR
+        value: /tmp/nexusos-email-outbox
+      - key: CONNECTOR_ALLOW_PRIVATE_NETWORK
+        value: "false"
+
+  - type: web
+    name: nexusos-admin-saloni
+    runtime: static
+    buildCommand: npm ci --legacy-peer-deps && npm run build:admin
+    staticPublishPath: dist/admin
+    autoDeployTrigger: commit
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nexusos-api-saloni.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html
+
+  - type: web
+    name: nexusos-app-saloni
+    runtime: static
+    buildCommand: npm ci --legacy-peer-deps && npm run build:customer
+    staticPublishPath: dist/customer
+    autoDeployTrigger: commit
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+    routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://nexusos-api-saloni.onrender.com/api/*
+      - type: rewrite
+        source: /*
+        destination: /index.html

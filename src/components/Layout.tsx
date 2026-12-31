@@ -3,6 +3,7 @@ import { useAuth } from "@/providers/auth";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
 import NotificationCenter from "@/components/NotificationCenter";
+import { isAdminSurface, isCustomerSurface, surfaceHome } from "@/lib/surface";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -30,6 +31,10 @@ const mainNav = [
   { path: "/workflows", label: "Workflows", icon: GitBranch },
   { path: "/ai-analysis", label: "AI Analysis", icon: Brain },
 ];
+
+const visibleMainNav = isAdminSurface
+  ? [{ path: "/admin", label: "Admin Panel", icon: Shield }]
+  : mainNav;
 
 export default function Layout() {
   const { user, organizations, workspaces, organizationId, workspaceId, isSuperAdmin,
@@ -78,7 +83,7 @@ export default function Layout() {
       )}>
         {/* Header */}
         <div className="h-14 flex items-center px-4 border-b border-slate-800">
-          <Link to="/dashboard" className="flex items-center gap-2 overflow-hidden">
+          <Link to={surfaceHome} className="flex items-center gap-2 overflow-hidden">
             <div className="w-8 h-8 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
               <Sparkles className="w-4 h-4 text-white" />
             </div>
@@ -90,7 +95,7 @@ export default function Layout() {
         </div>
 
         {/* Workspace / Org Switcher */}
-        {!collapsed && (
+        {!collapsed && !isAdminSurface && (
           <div className="px-3 py-3 border-b border-slate-800 space-y-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -140,7 +145,7 @@ export default function Layout() {
 
         {/* Main Navigation */}
         <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto">
-          {mainNav.map(item => {
+          {visibleMainNav.map(item => {
             const Icon = item.icon;
             const active = activePath === item.path;
             return (
@@ -162,7 +167,7 @@ export default function Layout() {
             );
           })}
 
-          {isSuperAdmin && (
+          {isSuperAdmin && !isCustomerSurface && !isAdminSurface && (
             <Link
               to="/admin"
               onClick={() => setMobileOpen(false)}
@@ -227,7 +232,7 @@ export default function Layout() {
 
           {/* Breadcrumb */}
           <nav className="hidden md:flex items-center text-sm text-slate-500">
-            <Link to="/dashboard" className="hover:text-slate-900">NexusOS</Link>
+            <Link to={surfaceHome} className="hover:text-slate-900">NexusOS</Link>
             {activePath !== "/dashboard" && (
               <>
                 <span className="mx-2">/</span>
@@ -269,13 +274,13 @@ export default function Layout() {
             <DropdownMenuContent align="end" className="w-56">
               <DropdownMenuLabel>My Account</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={() => navigate("/dashboard")}>
+              <DropdownMenuItem onClick={() => navigate(surfaceHome)}>
                 <User className="w-4 h-4 mr-2" /> Profile
               </DropdownMenuItem>
               <DropdownMenuItem onClick={() => navigate("/settings")}>
                 <Settings className="w-4 h-4 mr-2" /> Settings
               </DropdownMenuItem>
-              {isSuperAdmin && (
+              {isSuperAdmin && !isCustomerSurface && !isAdminSurface && (
                 <DropdownMenuItem onClick={() => navigate("/admin")}>
                   <Shield className="w-4 h-4 mr-2" /> Admin Panel
                 </DropdownMenuItem>
@@ -310,7 +315,7 @@ export default function Layout() {
             </div>
             <div className="p-2 max-h-80 overflow-y-auto">
               <p className="text-xs text-slate-400 px-3 py-2">Navigation</p>
-              {mainNav.map(item => {
+              {visibleMainNav.map(item => {
                 const Icon = item.icon;
                 return (
                   <button
