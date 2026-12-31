@@ -4,8 +4,9 @@ Priorities are ordered by production risk and external dependencies.
 
 ## Completed Local Foundation
 
-- Isolated MariaDB migration/seed and all 43 automated tests.
+- Isolated MariaDB migration/seed and all 48 automated tests.
 - Signed CSRF protection for cookie mutations.
+- Durable workflow jobs with atomic claims, idempotency, cron scheduling, retries, dead letters, stale-lease recovery, cancellation, and per-step execution state.
 - TOTP MFA, recovery codes, email verification, password recovery, and reset-session revocation using a tested local email transport.
 - Live authentication, session, organization/workspace, and two-tenant business acceptance.
 - Real-data UI flows for ERP, finance, BI, ETL, HR, workflows, notifications, AI conversations, connections, datasets, and authorized admin.
@@ -27,11 +28,11 @@ These results apply to the disposable local environment only.
 3. Expand authorization tests for every future router and direct resource lookup.
 4. Enable verified-email enforcement in the production environment after SendGrid acceptance is configured.
 
-## 3. Replace Simulation with Durable Automation
+## 3. Complete Real Connector Automation
 
-1. Define explicit workflow connector semantics and authorization boundaries.
-2. Move execution to durable jobs with schedules, retries, idempotency, dead-letter handling, and audit events.
-3. Keep simulated execution clearly distinguished until real external actions are implemented and accepted.
+1. Replace the explicit connector-ingestion failure stub with real, constrained providers and secure credential handling.
+2. Add connection validation, bounded timeouts, ingestion checkpoints, refresh history, and actionable monitoring.
+3. Preserve idempotent durable execution and tenant authorization for every connector operation.
 4. Measure ETL memory/time ceilings with large datasets and move long executions to bounded background workers.
 
 ## 4. Prepare Multi-Instance Infrastructure

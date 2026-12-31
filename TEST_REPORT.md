@@ -8,8 +8,8 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | --- | --- | --- |
 | TypeScript | PASS | `npm run check` passed for frontend and server projects. |
 | ESLint | PASS | `npm run lint` completed with zero findings. |
-| Combined automated tests | PASS | **43 passed, 0 skipped** across seven files, with live integration enabled. |
-| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration plus non-destructive identity migration applied. No production data used. |
+| Combined automated tests | PASS | **48 passed, 0 skipped** across eight files, with live integration enabled. |
+| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration plus non-destructive identity and durable-automation migrations applied. Schema now contains 63 tables. No production data used. |
 | Production build | PASS | Vite frontend and bundled esbuild server completed successfully. |
 | Standalone deploy artifact | PASS | Copied `dist/` and `package.json` without `node_modules`; server started and all 36 tests passed against it. |
 | Dependency security audit | PASS | `npm audit --audit-level=low`: zero vulnerabilities. |
@@ -17,7 +17,15 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | Authenticated browser matrix | PASS | **72/72 states** with zero axe violations, overflow, clipped controls, console errors, page errors, or failed requests. |
 | Local paced production smoke | PASS (limited scope) | 45/45 HTTP 200 responses in each of three scenarios, no network errors. Not production-scale certification. |
 
-## Automated Tests — 43 Passed
+## Automated Tests — 48 Passed
+
+### Durable jobs and workflows — 5 passed
+
+- Duplicate manual execution keys return the original execution and real notification/task actions occur once.
+- Standard five-field cron expressions validate, and deterministic scheduled-run keys suppress duplicate enqueueing.
+- Failed jobs use exponential backoff, exhaust into dead letters, and support explicit recovery.
+- Running jobs with expired leases return to the queue for another worker.
+- Queued workflow executions can be cancelled before an action runs; foreign cancellation, retry, and step reads are denied in the tenant suite.
 
 ### Identity, MFA, and recovery — 7 passed
 

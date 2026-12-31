@@ -10,13 +10,19 @@
 - Security settings, verification, forgot-password, reset-password, and MFA login interfaces.
 - Local file email transport for authorized non-production verification; SendGrid remains an independent external acceptance boundary.
 - Non-destructive migration for MFA challenges, recovery codes, verification indexes, and auth email categories.
-- Seven live identity tests; the combined suite now has 43 passing tests with zero skipped.
+- Seven live identity tests and five durable-automation tests; the combined suite now has 48 passing tests with zero skipped.
+- MySQL-backed background jobs with atomic `FOR UPDATE SKIP LOCKED` claims, idempotency keys, bounded attempts, exponential backoff, dead letters, and stale-lease recovery.
+- Persistent workflow and per-step execution state, deterministic cron schedules, cancellation, manual retry, and organization-scoped job history.
+- Real transactional notification and project-task workflow actions; simulation remains a separate no-action mode.
+- Non-destructive queue migration expanding the disposable schema to 63 tables.
 
 ### Verified
 
 - TypeScript, ESLint, production build, and dependency audit pass.
 - CSRF rejection/acceptance, token replay rejection, MFA login, recovery-code replay rejection, encrypted/hash-only storage, and reset-session revocation pass against disposable MariaDB.
-- Local baseline commit `90255cb` and CSRF commit `4d7a981` were created after staged secret scans. GitHub push is blocked by missing authorized credentials.
+- Durable idempotency, cron deduplication, backoff/dead-letter recovery, stale leases, cancellation, real one-time actions, and foreign-tenant execution denial pass against disposable MariaDB.
+- TypeScript, ESLint, production build, and the zero-vulnerability dependency audit pass after durable automation.
+- Local baseline, CSRF, and identity commits were created after staged secret scans. GitHub push is blocked by missing authorized credentials.
 
 ## Unreleased — 2026-12-28
 

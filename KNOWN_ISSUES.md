@@ -11,7 +11,7 @@ Last reviewed: 2026-12-31
 ## High Priority
 
 4. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
-5. **Workflow execution is simulated** — Persisted execution records represent simulations; no external actions are performed. Schedules, retries, durable jobs, and real connectors remain unimplemented.
+5. **External workflow connectors are not implemented** — Durable notification and project-task actions pass locally, but connector ingestion still fails explicitly until real providers, validation, and monitoring are completed. Simulation remains a separate no-action mode.
 6. **External account-email delivery is unverified** — MFA, verification, and recovery pass locally with the file transport. SendGrid-dependent production delivery remains blocked until configured and tested.
 7. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
 
@@ -27,12 +27,11 @@ Last reviewed: 2026-12-31
 13. **Chart and landing chunks remain substantial** — Route splitting reduced the entry bundle to about 432 kB, but the landing, Recharts, BI, and ETL chunks warrant further optimization where usage data justifies it.
 14. **Recharts 2 is deprecated upstream** — The current version builds and audits cleanly, but Recharts 3 migration should be planned and regression-tested.
 15. **File-ingestion hardening needs live review** — Browser spreadsheet parsing is lazy-loaded and `.xls` support is explicitly excluded, but upload limits, malicious-workbook cases, and very large-file behavior still need explicit tests.
-16. **Background jobs and durable scheduling are absent** — Current workflow execution is synchronous and unsuitable for durable production automation.
-17. **Backup and disaster recovery are not automated** — Restore procedures and recovery objectives have not been tested.
+16. **Backup and disaster recovery are not automated** — Restore procedures and recovery objectives have not been tested.
 
 ## Delivery Constraints
 
-18. **GitHub push is credential-blocked** — Verified commits `90255cb` and `4d7a981` exist locally. The remote has not changed because this session has no authorized GitHub credential. Never force-push.
+18. **GitHub push is credential-blocked** — Verified baseline, CSRF, and identity commits exist locally. The remote has not changed because this session has no authorized GitHub credential. Never force-push.
 19. **No publish has occurred** — Local verification does not mean the application is publicly deployed or published.
 
 ## Resolved in This Continuation
@@ -49,4 +48,5 @@ Last reviewed: 2026-12-31
 - Verified the standalone production bundle without `node_modules`, including all 36 tests and a credential scan.
 - Replaced misleading burst-throughput observations with a paced production smoke below the rate limit.
 - Added signed CSRF protection and live rejection/acceptance coverage for cookie mutations.
-- Completed local MFA, email verification, password recovery, recovery codes, and reset-session revocation; combined suite is now 43 passed and 0 skipped.
+- Completed local MFA, email verification, password recovery, recovery codes, and reset-session revocation.
+- Added durable workflow jobs, real notification/task actions, cron schedules, idempotency, retries, dead letters, stale-lease recovery, cancellation, and per-step state; combined suite is now 48 passed and 0 skipped.
