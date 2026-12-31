@@ -4,17 +4,16 @@ Last reviewed: 2026-12-31
 
 ## External Blockers
 
-1. **SendGrid not configured** — No authorized API key or verified sender is available. Invitation creation and delivery logging exist, but actual provider acceptance and recipient delivery are unverified and must remain `not_configured` until tested.
+1. **SendGrid not configured** — No authorized API key or verified sender is available. The local file transport passes, but actual SendGrid acceptance and recipient delivery remain unverified and must not be inferred from local `sent` states.
 2. **Production-like infrastructure unavailable** — HTTPS behavior, managed database pooling, multi-instance SSE, backup recovery, failover, and production-scale performance have not been validated.
 3. **Production data acceptance is separate** — Local migration and disposable-data tests pass, but no claim is made about an actual production database, existing-data preservation, or restore readiness.
 
 ## High Priority
 
-4. **CSRF defenses are incomplete** — SameSite session cookies and origin controls help, but state-changing cookie-authenticated routes do not have a comprehensive CSRF-token strategy.
-5. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
-6. **Workflow execution is simulated** — Persisted execution records represent simulations; no external actions are performed. Schedules, retries, durable jobs, and real connectors remain unimplemented.
-7. **Account security features are incomplete** — MFA, email verification, and password reset are not production-complete. SendGrid-dependent flows remain blocked until configured and tested.
-8. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
+4. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
+5. **Workflow execution is simulated** — Persisted execution records represent simulations; no external actions are performed. Schedules, retries, durable jobs, and real connectors remain unimplemented.
+6. **External account-email delivery is unverified** — MFA, verification, and recovery pass locally with the file transport. SendGrid-dependent production delivery remains blocked until configured and tested.
+7. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
 
 ## Verification Boundaries
 
@@ -33,7 +32,7 @@ Last reviewed: 2026-12-31
 
 ## Delivery Constraints
 
-18. **No Git metadata is present** — No commit or push was made. Credentials must remain excluded if version control is initialized later; force-pushing is not authorized.
+18. **GitHub push is credential-blocked** — Verified commits `90255cb` and `4d7a981` exist locally. The remote has not changed because this session has no authorized GitHub credential. Never force-push.
 19. **No publish has occurred** — Local verification does not mean the application is publicly deployed or published.
 
 ## Resolved in This Continuation
@@ -49,3 +48,5 @@ Last reviewed: 2026-12-31
 - Fixed clipped mobile actions, keyboard-inaccessible scroll regions, unnamed controls, and light/dark contrast failures.
 - Verified the standalone production bundle without `node_modules`, including all 36 tests and a credential scan.
 - Replaced misleading burst-throughput observations with a paced production smoke below the rate limit.
+- Added signed CSRF protection and live rejection/acceptance coverage for cookie mutations.
+- Completed local MFA, email verification, password recovery, recovery codes, and reset-session revocation; combined suite is now 43 passed and 0 skipped.

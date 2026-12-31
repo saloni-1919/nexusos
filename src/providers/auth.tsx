@@ -40,8 +40,20 @@ interface AuthState {
   isLoading: boolean;
 }
 
+interface LoginResult {
+  mfaRequired: boolean;
+  challengeToken?: string;
+}
+
+interface LoginResponse {
+  user: User;
+  session?: { token: string };
+  organizations: Organization[];
+}
+
 interface AuthContextType extends AuthState {
-  login: (email: string, password: string) => Promise<void>;
+  login: (email: string, password: string) => Promise<LoginResult>;
+  completeMfaLogin: (challengeToken: string, code: string) => Promise<void>;
   register: (data: {
     email: string;
     password: string;
@@ -107,18 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.clearTimeout(timeout);
   }, [refreshUser]);
 
-  const login = async (email: string, password: string) => {
-    const res = await apiFetch(`${API_BASE}/api/auth/login`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ email, password }),
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error?.message || "Login failed");
-    }
-    const data = await res.json();
+  const finishLogin = async (data: LoginResponse) => {
     if (data.session?.token)
       localStorage.setItem("nexus_session", data.session.token);
     setState({
@@ -135,6 +136,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       localStorage.setItem("nexus-org", data.organizations[0].id);
     }
     await refreshUser();
+  };
+
+  const login = async (email: string, password: string): Promise<LoginResult> => {
+    const res = await apiFetch(`${API_BASE}/api/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ email, password }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || "Login failed");
+    }
+    const data = await res.json();
+    if (data.mfaRequired) {
+      return { mfaRequired: true, challengeToken: data.challengeToken };
+    }
+    await finishLogin(data);
+    return { mfaRequired: false };
+  };
+
+  const completeMfaLogin = async (challengeToken: string, code: string) => {
+    const res = await apiFetch(`${API_BASE}/api/auth/mfa/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ challengeToken, code }),
+    });
+    if (!res.ok) {
+      const err = await res.json();
+      throw new Error(err.error?.message || "MFA verification failed");
+    }
+    await finishLogin(await res.json());
   };
 
   const register = async (data: {
@@ -205,6 +239,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       value={{
         ...state,
         login,
+        completeMfaLogin,
         register,
         logout,
         switchOrganization,

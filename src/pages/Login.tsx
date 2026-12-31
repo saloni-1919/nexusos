@@ -14,7 +14,9 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const { login } = useAuth();
+  const [challengeToken, setChallengeToken] = useState("");
+  const [code, setCode] = useState("");
+  const { login, completeMfaLogin } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const inviteToken = params.get("invite");
@@ -25,7 +27,16 @@ export default function Login() {
     setError("");
     setIsLoading(true);
     try {
-      await login(email, password);
+      if (challengeToken) {
+        await completeMfaLogin(challengeToken, code);
+      } else {
+        const result = await login(email, password);
+        if (result.mfaRequired) {
+          setChallengeToken(result.challengeToken || "");
+          setError("");
+          return;
+        }
+      }
       if (inviteToken) await acceptInvitation.mutateAsync({ token: inviteToken });
       navigate("/dashboard");
     } catch (err: unknown) {
@@ -50,16 +61,29 @@ export default function Login() {
             </Alert>
           )}
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required />
-            </div>
+            {challengeToken ? (
+              <div className="space-y-2">
+                <Label htmlFor="mfa-code">Authenticator or recovery code</Label>
+                <Input id="mfa-code" value={code} onChange={e => setCode(e.target.value)} required autoFocus autoComplete="one-time-code" />
+                <p className="text-sm text-slate-600">Your password was accepted. Enter the second-factor code to finish signing in.</p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-2">
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} required autoComplete="email" />
+                </div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    <Link to="/forgot-password" className="text-sm text-blue-700 underline">Forgot password?</Link>
+                  </div>
+                  <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required autoComplete="current-password" />
+                </div>
+              </>
+            )}
             <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Signing in...</> : "Sign In"}
+              {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> {challengeToken ? "Verifying..." : "Signing in..."}</> : challengeToken ? "Verify and sign in" : "Sign In"}
             </Button>
           </form>
           <p className="text-center text-sm text-slate-300 mt-4">

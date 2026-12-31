@@ -8,6 +8,10 @@ import { Toaster } from "sonner";
 const Home = lazy(() => import("@/pages/Home"));
 const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
+const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
+const ForgotPassword = lazy(() => import("@/pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("@/pages/ResetPassword"));
+const SecuritySettings = lazy(() => import("@/pages/SecuritySettings"));
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
 const Products = lazy(() => import("@/pages/Products"));
 const Suppliers = lazy(() => import("@/pages/Suppliers"));
@@ -66,7 +70,11 @@ function AppRoutes() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
         <Route element={<Layout />}>
+          <Route path="/settings" element={<ProtectedRoute><SecuritySettings /></ProtectedRoute>} />
           <Route
             path="/dashboard"
             element={

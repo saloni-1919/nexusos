@@ -8,6 +8,13 @@
       "when": 1798680087876,
       "tag": "0000_parched_brood",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "5",
+      "when": 1798687171458,
+      "tag": "0001_sudden_warhawk",
+      "breakpoints": true
     }
   ]
 }

@@ -79,7 +79,35 @@ export const emailVerifications = mysqlTable("email_verifications", {
   expiresAt: timestamp("expires_at").notNull(),
   usedAt: timestamp("used_at"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
-});
+}, (table) => [
+  index("email_verification_user_idx").on(table.userId),
+  index("email_verification_expiry_idx").on(table.expiresAt),
+]);
+
+export const mfaChallenges = mysqlTable("mfa_challenges", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  tokenHash: varchar("token_hash", { length: 64 }).notNull().unique(),
+  attempts: int("attempts").notNull().default(0),
+  expiresAt: timestamp("expires_at").notNull(),
+  usedAt: timestamp("used_at"),
+  deviceInfo: text("device_info"),
+  ipAddress: varchar("ip_address", { length: 45 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("mfa_challenge_user_idx").on(table.userId),
+  index("mfa_challenge_expiry_idx").on(table.expiresAt),
+]);
+
+export const mfaRecoveryCodes = mysqlTable("mfa_recovery_codes", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  userId: varchar("user_id", { length: 36 }).notNull(),
+  codeHash: varchar("code_hash", { length: 64 }).notNull().unique(),
+  usedAt: timestamp("used_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("mfa_recovery_user_idx").on(table.userId),
+]);
 
 // ── 2. ORGANIZATIONS & MULTI-TENANCY ────────────────────────
 
@@ -730,7 +758,7 @@ export const emailDeliveries = mysqlTable("email_deliveries", {
   organizationId: varchar("organization_id", { length: 36 }).notNull(),
   recipient: varchar("recipient", { length: 255 }).notNull(),
   subject: varchar("subject", { length: 255 }).notNull(),
-  category: mysqlEnum("category", ["invitation", "alert", "test"]).notNull(),
+  category: mysqlEnum("category", ["invitation", "alert", "test", "verification", "recovery"]).notNull(),
   status: mysqlEnum("status", ["queued", "not_configured", "sent", "failed"]).notNull().default("queued"),
   providerMessageId: varchar("provider_message_id", { length: 255 }),
   error: text("error"),

@@ -158,7 +158,8 @@ describe.skipIf(!runIntegration).sequential("cross-tenant business module accept
     }, "mutation"));
     invitationId = invitation.id;
     invitationToken = new URL(invitation.inviteUrl).searchParams.get("invite")!;
-    expect(invitation.deliveryStatus).toBe("not_configured");
+    // The non-production file transport accepts mail locally; this is not SendGrid delivery.
+    expect(invitation.deliveryStatus).toBe("sent");
 
     conversationId = (await success<{ id: string }>(await callTrpc(a, "ai.createConversation", {
       title: "Tenant A analysis",

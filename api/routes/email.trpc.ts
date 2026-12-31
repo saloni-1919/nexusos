@@ -116,7 +116,7 @@ export const emailRouter = createRouter({
   sendTest: authedMutation.input(z.object({ organizationId: z.string().min(1) })).mutation(async ({ input, ctx }) => {
     await assertOrganizationManager(ctx.auth.user!.id, input.organizationId);
     const recipient = ctx.auth.user!.email;
-    const content = alertEmail({ title: "NexusOS email configuration test", body: "SendGrid accepted this test message for delivery." });
+    const content = alertEmail({ title: "NexusOS email configuration test", body: "The configured email transport accepted this test message. SendGrid acceptance is only reported when SendGrid is the active transport." });
     const deliveryId = await queueDelivery({ organizationId: input.organizationId, recipient, subject: content.subject, category: "test", createdBy: ctx.auth.user!.id });
     return sendEmail(deliveryId, recipient, content);
   }),

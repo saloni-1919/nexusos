@@ -1,5 +1,23 @@
 # NexusOS Changelog
 
+## Unreleased — 2026-12-31
+
+### Added
+
+- Signed double-submit CSRF protection with same-origin validation for cookie-authenticated mutations.
+- Email verification and password recovery with hashed, expiring, single-use tokens and generic account-recovery responses.
+- TOTP MFA enrollment, encrypted secrets, QR setup, five-minute login challenges, attempt limits, and ten one-time recovery codes.
+- Security settings, verification, forgot-password, reset-password, and MFA login interfaces.
+- Local file email transport for authorized non-production verification; SendGrid remains an independent external acceptance boundary.
+- Non-destructive migration for MFA challenges, recovery codes, verification indexes, and auth email categories.
+- Seven live identity tests; the combined suite now has 43 passing tests with zero skipped.
+
+### Verified
+
+- TypeScript, ESLint, production build, and dependency audit pass.
+- CSRF rejection/acceptance, token replay rejection, MFA login, recovery-code replay rejection, encrypted/hash-only storage, and reset-session revocation pass against disposable MariaDB.
+- Local baseline commit `90255cb` and CSRF commit `4d7a981` were created after staged secret scans. GitHub push is blocked by missing authorized credentials.
+
 ## Unreleased — 2026-12-28
 
 ### Added

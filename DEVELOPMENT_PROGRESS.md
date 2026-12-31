@@ -15,7 +15,7 @@ No module is considered production-complete merely because its files exist.
 - Dependency installation and lockfile restoration: **PASS**.
 - TypeScript frontend and server checks: **PASS**.
 - ESLint: **PASS**, zero findings.
-- Combined Vitest run: **36 passed, 0 skipped** across six test files.
+- Combined Vitest run: **43 passed, 0 skipped** across seven test files.
 - Disposable MariaDB test environment: **PASS**; reviewed initial migration for 59 tables applied and seed completed.
 - Live authentication integration: **11/11 passed**.
 - Live two-tenant business isolation: **9/9 passed**.
@@ -35,7 +35,7 @@ No module is considered production-complete merely because its files exist.
 | Data Transformation | Visual pipeline editor, joins, unions, aggregation, calculated columns, cycle detection, preview, execution history, and export are implemented. | Real browser creation, preview, save, and recorded execution passed; engine unit tests and cross-tenant checks passed. Large-dataset and durable scheduled execution remain unverified. |
 | HR & Project Management | Employees, departments, projects, tasks, invitations, and accessible Kanban status movement are implemented. | Real browser department/employee/project/task creation and task movement passed; live tenant checks passed. |
 | Real-time Notifications | Per-user persisted notifications, unread state, notification center, and SSE stream are implemented. | Ownership and cross-tenant behavior passed; notification-center interaction passed. SSE remains in-process and multi-instance fan-out is unverified. |
-| Email Integration | SendGrid invitation, alert, test-message, delivery-log, and explicit `sent` / `failed` / `not_configured` states are implemented. | Live data/authorization behavior passed. **Delivery acceptance is blocked** by missing SendGrid credentials and a verified sender; no provider delivery is claimed. |
+| Email Integration | SendGrid invitation, alert, test, verification, and recovery messages have persisted delivery states. A local file transport supports non-production acceptance. | Live data/authorization and local file-transport acceptance passed. **SendGrid acceptance remains blocked** by missing authorized credentials and a verified sender; local acceptance is not external delivery. |
 | Advanced Admin | Process/database metrics, user and organization administration, audit views, and sanitized runtime logs are implemented. | Authorized live metrics and runtime views passed; user detail, suspension, and reactivation passed. Non-admin route denial passed. All 20 admin browser states passed. |
 | ERP & Finance | Products, suppliers, customers, sales orders, purchase orders, accounts, journals, and tenant-aware inventory/order operations are implemented. | Real browser creation passed for products, suppliers, customers, sales/purchase orders with line items, accounts, and a balanced two-line journal. Direct-ID and cross-tenant API checks passed. |
 | AI & Data Connections | Conversation persistence, usage isolation, review-only SQL generation, connections, and datasets are implemented. | Real browser conversation, connection, and dataset creation passed; live isolation checks passed. Model-authored SQL is never executed. External model delivery was not invoked in the browser acceptance run. |
@@ -57,6 +57,16 @@ No module is considered production-complete merely because its files exist.
 - Model-authored SQL is review-only and is never executed by NexusOS.
 - Workflow execution is explicitly simulated and performs no external actions.
 
+### CSRF and Account Identity — Verified Locally
+
+- Signed double-submit CSRF tokens protect cookie-authenticated mutations; bearer authorization remains compatible.
+- Missing, invalid, and cross-site CSRF requests are rejected; valid signed same-origin requests succeed.
+- Email verification and password recovery use hashed, expiring, single-use tokens. Password reset revokes all sessions.
+- MFA uses RFC 6238 TOTP through `otplib`, AES-256-GCM-encrypted secrets, five-minute challenges, attempt limits, and ten hashed one-time recovery codes.
+- Registration, login, MFA challenge, verification, recovery, and security-settings interfaces are connected.
+- Seven live identity tests pass, including token replay rejection, recovery-code replay rejection, encrypted/hash-only storage, and old-session revocation.
+- Local file email acceptance is tested; SendGrid provider acceptance remains external and blocked.
+
 ### Application Shell and Performance
 
 - Route-level lazy loading and separate vendor chunks remain in place; the primary entry chunk is approximately 432 kB.
@@ -77,10 +87,8 @@ No module is considered production-complete merely because its files exist.
 
 1. SendGrid accepted delivery requires authorized credentials and a verified sender.
 2. The actual production database, existing-data preservation, backup restoration, and disaster-recovery objectives have not been tested.
-3. CSRF defenses still need a comprehensive token strategy for cookie-authenticated mutations.
-4. SSE requires a shared event transport before multi-instance deployment.
-5. The workflow runner remains synchronous simulation; durable jobs, retries, schedules, and real connectors are not implemented.
-6. MFA, email verification, and password reset remain incomplete.
-7. File-ingestion limits, malicious-workbook handling, and very large-file behavior need explicit adversarial tests.
-8. Production-scale load, long-duration soak, managed database pooling, multi-instance SSE, HTTPS, and failover tests require suitable infrastructure.
-9. No commit, force-push, deployment, or public publish has been performed.
+3. SSE requires a shared event transport before multi-instance deployment.
+4. The workflow runner remains synchronous simulation; durable jobs, retries, schedules, and real connectors are not implemented.
+5. File-ingestion limits, malicious-workbook handling, and very large-file behavior need explicit adversarial tests.
+6. Production-scale load, long-duration soak, managed database pooling, multi-instance SSE, HTTPS, and failover tests require suitable infrastructure.
+7. Verified baseline and CSRF commits exist locally. GitHub push is blocked by missing authorized credentials; no force-push, deployment, or public publish has been performed.

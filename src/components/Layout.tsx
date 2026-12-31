@@ -272,7 +272,7 @@ export default function Layout() {
               <DropdownMenuItem onClick={() => navigate("/dashboard")}>
                 <User className="w-4 h-4 mr-2" /> Profile
               </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => navigate("/dashboard")}>
+              <DropdownMenuItem onClick={() => navigate("/settings")}>
                 <Settings className="w-4 h-4 mr-2" /> Settings
               </DropdownMenuItem>
               {isSuperAdmin && (

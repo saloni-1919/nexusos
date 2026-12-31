@@ -1,6 +1,6 @@
 # NexusOS Test Report
 
-Verification timestamp: 2026-12-31 10:30 +0800
+Verification timestamp: 2026-12-31 11:25 +0800
 
 ## Release-Candidate Checks
 
@@ -8,8 +8,8 @@ Verification timestamp: 2026-12-31 10:30 +0800
 | --- | --- | --- |
 | TypeScript | PASS | `npm run check` passed for frontend and server projects. |
 | ESLint | PASS | `npm run lint` completed with zero findings. |
-| Combined automated tests | PASS | **36 passed, 0 skipped** across six files, with live integration enabled. |
-| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration applied and seed completed. No production data used. |
+| Combined automated tests | PASS | **43 passed, 0 skipped** across seven files, with live integration enabled. |
+| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration plus non-destructive identity migration applied. No production data used. |
 | Production build | PASS | Vite frontend and bundled esbuild server completed successfully. |
 | Standalone deploy artifact | PASS | Copied `dist/` and `package.json` without `node_modules`; server started and all 36 tests passed against it. |
 | Dependency security audit | PASS | `npm audit --audit-level=low`: zero vulnerabilities. |
@@ -17,7 +17,17 @@ Verification timestamp: 2026-12-31 10:30 +0800
 | Authenticated browser matrix | PASS | **72/72 states** with zero axe violations, overflow, clipped controls, console errors, page errors, or failed requests. |
 | Local paced production smoke | PASS (limited scope) | 45/45 HTTP 200 responses in each of three scenarios, no network errors. Not production-scale certification. |
 
-## Automated Tests — 36 Passed
+## Automated Tests — 43 Passed
+
+### Identity, MFA, and recovery — 7 passed
+
+- Single-use email verification succeeds once and rejects replay; stored tokens are SHA-256 hashes.
+- TOTP setup returns a real QR code; MFA secrets are AES-256-GCM encrypted and recovery codes are stored only as hashes.
+- Password-only login to an MFA account returns a challenge without a session; valid TOTP completes login and invalid codes are rejected.
+- Recovery codes work once and reject reuse.
+- Unknown and known recovery requests both return HTTP 202 without account enumeration.
+- Password reset rejects token replay, stores no plaintext token, revokes old sessions, rejects the old password, and supports MFA disable with the new password.
+- The local file email transport accepted verification, recovery, and invitation messages; this is not SendGrid delivery evidence.
 
 ### Unit and regression — 9 passed
 

@@ -4,7 +4,9 @@ Priorities are ordered by production risk and external dependencies.
 
 ## Completed Local Foundation
 
-- Isolated MariaDB migration/seed and all 36 automated tests.
+- Isolated MariaDB migration/seed and all 43 automated tests.
+- Signed CSRF protection for cookie mutations.
+- TOTP MFA, recovery codes, email verification, password recovery, and reset-session revocation using a tested local email transport.
 - Live authentication, session, organization/workspace, and two-tenant business acceptance.
 - Real-data UI flows for ERP, finance, BI, ETL, HR, workflows, notifications, AI conversations, connections, datasets, and authorized admin.
 - Seventy-two authenticated browser accessibility/responsive states.
@@ -20,11 +22,10 @@ These results apply to the disposable local environment only.
 
 ## 2. Harden Production Security
 
-1. Add a comprehensive CSRF strategy for cookie-authenticated mutations.
-2. Complete MFA, email verification, and password-reset flows with adversarial tests.
-3. Add and test file-ingestion size limits, malicious-input handling, and decompression/resource ceilings.
-4. Evaluate database row-level security as defense in depth alongside the verified application-level tenant checks.
-5. Expand authorization tests for every future router and direct resource lookup.
+1. Add and test file-ingestion size limits, malicious-input handling, and decompression/resource ceilings.
+2. Evaluate database row-level security as defense in depth alongside the verified application-level tenant checks.
+3. Expand authorization tests for every future router and direct resource lookup.
+4. Enable verified-email enforcement in the production environment after SendGrid acceptance is configured.
 
 ## 3. Replace Simulation with Durable Automation
 

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { createRouter, publicQuery, publicMutation, authedMutation } from "../middleware";
-import { registerUser, loginUser, logoutUser, createOrganization, getUserOrganizations, getOrganizationWorkspaces, getActiveOrganizationContext, AuthServiceError } from "../services/auth";
+import { registerUser, loginUser, logoutUser, createOrganization, getUserOrganizations, getOrganizationWorkspaces, getActiveOrganizationContext, AuthServiceError, sendInitialEmailVerification } from "../services/auth";
 import { TRPCError } from "@trpc/server";
 import { getDb } from "../queries/connection";
 import { memberships } from "@db/schema";
@@ -51,7 +51,8 @@ export const authRouter = createRouter({
     if (input.organizationName) {
       orgData = await createOrganization(input.organizationName, input.organizationName.toLowerCase().replace(/\s+/g, "-"), user.id);
     }
-    return { user, organization: orgData };
+    const verification = await sendInitialEmailVerification(user.id, process.env.APP_BASE_URL || "http://localhost:3000");
+    return { user, organization: orgData, verificationDelivery: verification.deliveryStatus };
   }),
 
   login: publicMutation.input(z.object({
@@ -67,6 +68,9 @@ export const authRouter = createRouter({
         throw new TRPCError({ code: error.code, message: error.message });
       }
       throw error;
+    }
+    if ("mfaRequired" in result) {
+      return { mfaRequired: true as const, challengeToken: result.challengeToken };
     }
     const orgs = await getUserOrganizations(result.user.id);
     return {
