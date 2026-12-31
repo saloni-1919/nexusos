@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { trpc } from '@/providers/trpc'
+import { trpc, type RouterOutputs } from '@/providers/trpc'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
@@ -7,7 +7,11 @@ import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Brain, Loader2, History, FileText } from 'lucide-react'
 
-const ANALYSIS_TYPES = [
+type AnalysisType = 'full' | 'summary' | 'entities' | 'sentiment' | 'actions'
+type AnalysisResponse = RouterOutputs['ai']['analyze']
+type AnalysisHistoryResponse = { id: string; type: string; result: unknown }
+
+const ANALYSIS_TYPES: { value: AnalysisType; label: string }[] = [
   { value: 'full', label: 'Full Analysis' },
   { value: 'summary', label: 'Summary' },
   { value: 'entities', label: 'Entities' },
@@ -17,8 +21,8 @@ const ANALYSIS_TYPES = [
 
 export default function AIAnalysis() {
   const [text, setText] = useState('')
-  const [type, setType] = useState('full')
-  const [result, setResult] = useState<any>(null)
+  const [type, setType] = useState<AnalysisType>('full')
+  const [result, setResult] = useState<AnalysisResponse | AnalysisHistoryResponse | null>(null)
 
   const utils = trpc.useUtils()
   const analyze = trpc.ai.analyze.useMutation({
@@ -31,7 +35,7 @@ export default function AIAnalysis() {
 
   const handleAnalyze = () => {
     if (!text.trim()) return
-    analyze.mutate({ text, type: type as any })
+    analyze.mutate({ text, type })
   }
 
   const sampleText = `Meeting Notes - Q4 Planning
@@ -126,7 +130,7 @@ Action Items:
             </CardHeader>
             <CardContent className="space-y-3 max-h-[600px] overflow-y-auto">
               {history?.length === 0 && <p className="text-sm text-slate-400">No analyses yet</p>}
-              {history?.map((h: any) => (
+              {history?.map((h) => (
                 <div
                   key={h.id}
                   className="p-3 rounded-lg border hover:bg-slate-50 cursor-pointer transition-colors"
@@ -147,21 +151,40 @@ Action Items:
   )
 }
 
-function ResultDisplay({ result, type }: { result: any; type: string }) {
+interface AnalysisResult {
+  raw?: string
+  parseError?: boolean
+  summary?: string
+  topics?: string[]
+  wordCount?: number
+  readingTime?: number
+  entities?: { type: string; name: string; context?: string }[]
+  sentiment?: { overall: string; score: number; keyPhrases?: string[] }
+  actions?: { action: string; assignee?: string; deadline?: string; priority?: string }[]
+}
+
+function ResultDisplay({ result, type }: { result: unknown; type: string }) {
   if (type === 'summary') {
-    return <p className="text-sm leading-relaxed whitespace-pre-wrap">{result}</p>
+    return <p className="text-sm leading-relaxed whitespace-pre-wrap">{typeof result === 'string' ? result : JSON.stringify(result)}</p>
   }
 
-  if (typeof result === 'string') {
+  let parsed: unknown = result
+  if (typeof parsed === 'string') {
+    const text = parsed
     try {
-      result = JSON.parse(result)
+      parsed = JSON.parse(text)
     } catch {
-      return <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-auto">{result}</pre>
+      return <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-auto">{text}</pre>
     }
   }
 
-  if (result?.raw && result?.parseError) {
-    return <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-auto">{result.raw}</pre>
+  if (typeof parsed !== 'object' || parsed === null) {
+    return <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-auto">{String(parsed)}</pre>
+  }
+  const data = parsed as AnalysisResult
+
+  if (data.raw && data.parseError) {
+    return <pre className="text-xs bg-slate-100 p-3 rounded-lg overflow-auto">{data.raw}</pre>
   }
 
   return (
@@ -173,20 +196,20 @@ function ResultDisplay({ result, type }: { result: any; type: string }) {
         <TabsTrigger value="actions">Actions</TabsTrigger>
       </TabsList>
       <TabsContent value="summary" className="mt-4">
-        <p className="text-sm leading-relaxed">{result?.summary || 'No summary available'}</p>
-        {result?.topics && (
+        <p className="text-sm leading-relaxed">{data.summary || 'No summary available'}</p>
+        {data.topics && (
           <div className="mt-3 flex flex-wrap gap-2">
-            {result.topics.map((t: string, i: number) => <Badge key={i} variant="secondary">{t}</Badge>)}
+            {data.topics.map((t: string, i: number) => <Badge key={i} variant="secondary">{t}</Badge>)}
           </div>
         )}
-        {result?.wordCount && (
-          <p className="text-xs text-slate-400 mt-3">Words: {result.wordCount} &middot; Reading time: {result.readingTime} min</p>
+        {data.wordCount && (
+          <p className="text-xs text-slate-400 mt-3">Words: {data.wordCount} &middot; Reading time: {data.readingTime} min</p>
         )}
       </TabsContent>
       <TabsContent value="entities" className="mt-4">
-        {result?.entities?.length === 0 ? <p className="text-sm text-slate-400">No entities found</p> : (
+        {data.entities?.length === 0 ? <p className="text-sm text-slate-400">No entities found</p> : (
           <div className="space-y-2">
-            {result?.entities?.map((e: any, i: number) => (
+            {data.entities?.map((e, i: number) => (
               <div key={i} className="flex items-center gap-3 p-2 rounded bg-slate-50">
                 <Badge variant="outline" className="text-xs shrink-0">{e.type}</Badge>
                 <span className="text-sm font-medium">{e.name}</span>
@@ -197,24 +220,24 @@ function ResultDisplay({ result, type }: { result: any; type: string }) {
         )}
       </TabsContent>
       <TabsContent value="sentiment" className="mt-4">
-        {result?.sentiment ? (
+        {data.sentiment ? (
           <div className="space-y-3">
             <div className="flex items-center gap-3">
-              <Badge variant={result.sentiment.overall === 'positive' ? 'default' : result.sentiment.overall === 'negative' ? 'destructive' : 'secondary'}>
-                {result.sentiment.overall}
+              <Badge variant={data.sentiment.overall === 'positive' ? 'default' : data.sentiment.overall === 'negative' ? 'destructive' : 'secondary'}>
+                {data.sentiment.overall}
               </Badge>
-              <span className="text-sm">Score: {result.sentiment.score}</span>
+              <span className="text-sm">Score: {data.sentiment.score}</span>
             </div>
             <div className="flex flex-wrap gap-2">
-              {result.sentiment.keyPhrases?.map((p: string, i: number) => <Badge key={i} variant="outline">{p}</Badge>)}
+              {data.sentiment.keyPhrases?.map((p: string, i: number) => <Badge key={i} variant="outline">{p}</Badge>)}
             </div>
           </div>
         ) : <p className="text-sm text-slate-400">No sentiment data</p>}
       </TabsContent>
       <TabsContent value="actions" className="mt-4">
-        {result?.actions?.length === 0 ? <p className="text-sm text-slate-400">No action items found</p> : (
+        {data.actions?.length === 0 ? <p className="text-sm text-slate-400">No action items found</p> : (
           <div className="space-y-2">
-            {result?.actions?.map((a: any, i: number) => (
+            {data.actions?.map((a, i: number) => (
               <div key={i} className="p-3 rounded-lg border border-slate-200">
                 <p className="text-sm font-medium">{a.action}</p>
                 <div className="flex gap-3 mt-1 text-xs text-slate-500">

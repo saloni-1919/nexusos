@@ -1,4 +1,4 @@
-import { createRouter, publicQuery, publicMutation, authedQuery, authedMutation, adminQuery, adminMutation } from "./middleware";
+import { createRouter, publicQuery } from "./middleware";
 import { workspaceRouter } from "./routes/workspace.trpc";
 import { productRouter } from "./routes/product.trpc";
 import { supplierRouter } from "./routes/supplier.trpc";
@@ -13,6 +13,10 @@ import { adminRouter } from "./routes/admin.trpc";
 import { customerRouter } from "./routes/customer.trpc";
 import { financeRouter } from "./routes/finance.trpc";
 import { dashboardRouter } from "./routes/dashboard.trpc";
+import { biRouter } from "./routes/bi.trpc";
+import { transformationRouter } from "./routes/transformation.trpc";
+import { hrRouter } from "./routes/hr.trpc";
+import { emailRouter } from "./routes/email.trpc";
 
 export const appRouter = createRouter({
   ping: publicQuery.query(() => ({ ok: true, ts: Date.now() })),
@@ -30,6 +34,10 @@ export const appRouter = createRouter({
   customer: customerRouter,
   finance: financeRouter,
   dashboard: dashboardRouter,
+  bi: biRouter,
+  transformation: transformationRouter,
+  hr: hrRouter,
+  email: emailRouter,
 });
 
 export type AppRouter = typeof appRouter;

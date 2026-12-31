@@ -2,7 +2,7 @@ import { z } from "zod";
 import { createRouter, authedQuery } from "../middleware";
 import { getDb } from "../queries/connection";
 import { products, inventoryBalances, suppliers, purchaseOrders, salesOrders, customers, journalEntries, chartOfAccounts, journalLines } from "@db/schema";
-import { eq, and, sql, desc, count, gte } from "drizzle-orm";
+import { eq, and, sql, desc, count } from "drizzle-orm";
 
 export const dashboardRouter = createRouter({
   overview: authedQuery.input(z.object({

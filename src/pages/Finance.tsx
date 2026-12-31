@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, BookOpen, Scale, TrendingUp, TrendingDown, DollarSign, CheckCircle } from "lucide-react";
+import { Plus, BookOpen, CheckCircle } from "lucide-react";
+
+type AccountType = "asset" | "liability" | "equity" | "revenue" | "expense";
 
 const ACCOUNT_COLORS: Record<string, string> = {
   asset: "bg-blue-50 text-blue-700 border-blue-200",
@@ -52,17 +53,17 @@ export default function Finance() {
   const createAccount = trpc.finance.createAccount.useMutation({ onSuccess: () => { utils.finance.chartOfAccounts.invalidate(); setAccountOpen(false); } });
   const createJE = trpc.finance.createJournalEntry.useMutation({ onSuccess: () => { utils.finance.journalEntries.invalidate(); setJeOpen(false); } });
 
-  const [newAccount, setNewAccount] = useState({ code: "", name: "", type: "asset" as const, subType: "" });
+  const [newAccount, setNewAccount] = useState<{ code: string; name: string; type: AccountType; subType: string }>({ code: "", name: "", type: "asset", subType: "" });
   const [newJE, setNewJE] = useState({ entryNumber: "", date: new Date().toISOString().slice(0, 10), description: "", period, lines: [{ accountId: "", debit: 0, credit: 0, description: "" }] });
 
-  if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
+  if (!organizationId) return <div className="py-12 text-center text-slate-500 dark:text-slate-400">Select an organization first</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold flex items-center gap-2"><BookOpen className="w-6 h-6 text-emerald-600" /> Finance & Accounting</h2>
-        <div className="flex items-center gap-3">
-          <Input type="month" value={period} onChange={e => setPeriod(e.target.value)} className="w-40" />
+        <div className="flex flex-wrap items-center gap-3">
+          <Input type="month" aria-label="Finance reporting period" value={period} onChange={e => setPeriod(e.target.value)} className="w-40" />
           <Dialog open={accountOpen} onOpenChange={setAccountOpen}>
             <DialogTrigger asChild><Button variant="outline" size="sm"><Plus className="w-4 h-4 mr-1" /> Account</Button></DialogTrigger>
             <DialogContent>
@@ -70,7 +71,7 @@ export default function Finance() {
               <div className="space-y-3 pt-4">
                 <Input placeholder="Account Code" value={newAccount.code} onChange={e => setNewAccount(a => ({ ...a, code: e.target.value }))} />
                 <Input placeholder="Account Name" value={newAccount.name} onChange={e => setNewAccount(a => ({ ...a, name: e.target.value }))} />
-                <Select value={newAccount.type} onValueChange={v => setNewAccount(a => ({ ...a, type: v as any }))}>
+                <Select value={newAccount.type} onValueChange={v => setNewAccount(a => ({ ...a, type: v as AccountType }))}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="asset">Asset</SelectItem>
@@ -147,7 +148,7 @@ export default function Finance() {
                   ))}
                 </TableBody>
               </Table>
-              {accounts?.length === 0 && <p className="text-center text-sm text-slate-400 py-8">No accounts found</p>}
+              {accounts?.length === 0 && <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No accounts found</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -172,7 +173,7 @@ export default function Finance() {
                   ))}
                 </TableBody>
               </Table>
-              {journalEntries?.length === 0 && <p className="text-center text-sm text-slate-400 py-8">No journal entries</p>}
+              {journalEntries?.length === 0 && <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No journal entries</p>}
             </CardContent>
           </Card>
         </TabsContent>
@@ -186,7 +187,7 @@ export default function Finance() {
                   <TableRow><TableHead>Account</TableHead><TableHead className="text-right">Debit</TableHead><TableHead className="text-right">Credit</TableHead><TableHead className="text-right">Balance</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
-                  {trialBalance?.accounts.map((a: any) => (
+                  {trialBalance?.accounts.map((a) => (
                     <TableRow key={a.account.id}>
                       <TableCell>{a.account.code} — {a.account.name}</TableCell>
                       <TableCell className="text-right">${a.debit.toFixed(2)}</TableCell>
@@ -210,19 +211,19 @@ export default function Finance() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Revenue</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Revenue</p>
                 <p className="text-2xl font-bold text-emerald-600">${pnl?.revenue.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Expenses</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Expenses</p>
                 <p className="text-2xl font-bold text-rose-600">${pnl?.expenses.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Net Income</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Net Income</p>
                 <p className="text-2xl font-bold text-blue-600">${pnl?.netIncome.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
@@ -235,7 +236,7 @@ export default function Finance() {
                   <TableRow><TableHead>Account</TableHead><TableHead className="text-right">Amount</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
-                  {pnl?.details.map((d: any) => (
+                  {pnl?.details.map((d) => (
                     <TableRow key={d.account.id}>
                       <TableCell>{d.account.code} — {d.account.name}</TableCell>
                       <TableCell className="text-right font-medium">${d.amount.toFixed(2)}</TableCell>
@@ -251,19 +252,19 @@ export default function Finance() {
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Total Assets</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Total Assets</p>
                 <p className="text-2xl font-bold text-blue-600">${balanceSheet?.assets.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Total Liabilities</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Total Liabilities</p>
                 <p className="text-2xl font-bold text-rose-600">${balanceSheet?.liabilities.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
             <Card>
               <CardContent className="pt-6">
-                <p className="text-sm text-slate-500">Total Equity</p>
+                <p className="text-sm text-slate-500 dark:text-slate-400">Total Equity</p>
                 <p className="text-2xl font-bold text-violet-600">${balanceSheet?.equity.toFixed(2) || "0.00"}</p>
               </CardContent>
             </Card>
@@ -279,7 +280,7 @@ export default function Finance() {
                   <TableRow><TableHead>Account</TableHead><TableHead>Type</TableHead><TableHead className="text-right">Amount</TableHead></TableRow>
                 </TableHeader>
                 <TableBody>
-                  {balanceSheet?.details.map((d: any) => (
+                  {balanceSheet?.details.map((d) => (
                     <TableRow key={d.account.id}>
                       <TableCell>{d.account.code} — {d.account.name}</TableCell>
                       <TableCell><Badge variant="outline" className="capitalize text-xs">{d.account.type}</Badge></TableCell>

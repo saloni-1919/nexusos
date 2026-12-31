@@ -29,8 +29,8 @@ export interface AnalysisResult {
   parseMs: number
 }
 
-export const ACCEPTED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.json', '.xlsx', '.xls'] as const
-export const ACCEPT_ATTR = '.csv,.tsv,.txt,.json,.xlsx,.xls'
+export const ACCEPTED_EXTENSIONS = ['.csv', '.tsv', '.txt', '.json', '.xlsx'] as const
+export const ACCEPT_ATTR = '.csv,.tsv,.txt,.json,.xlsx'
 
 const DATE_LIKE = /^(\d{4}[-/]\d{1,2}[-/]\d{1,2}|\d{1,2}[-/]\d{1,2}[-/]\d{2,4}|\d{4}-\d{2}-\d{2}T)/
 
@@ -39,7 +39,7 @@ export function detectFormat(name: string): string | null {
   if (ext === '.csv') return 'CSV'
   if (ext === '.tsv' || ext === '.txt') return 'TSV'
   if (ext === '.json') return 'JSON'
-  if (ext === '.xlsx' || ext === '.xls') return 'Excel'
+  if (ext === '.xlsx') return 'Excel'
   return null
 }
 
@@ -210,21 +210,20 @@ export function analyzeJsonText(text: string, fileName: string): AnalysisResult 
   return analyzeRows(rows, fields, fileName, 'JSON', t0)
 }
 
-/** Parse an Excel workbook (first non-empty sheet). SheetJS is lazy-loaded on demand. */
+/** Parse an Excel workbook (first non-empty sheet). The parser is lazy-loaded on demand. */
 export async function analyzeExcelFile(file: File): Promise<AnalysisResult> {
   const t0 = performance.now()
-  const XLSX = await import('xlsx')
-  const buffer = await file.arrayBuffer()
-  const workbook = XLSX.read(buffer, { type: 'array', cellDates: true })
-  const sheetName =
-    workbook.SheetNames.find((n) => {
-      const sheet = workbook.Sheets[n]
-      return sheet && Object.keys(sheet).some((k) => !k.startsWith('!'))
-    }) ?? workbook.SheetNames[0]
-  if (!sheetName) throw new Error('Workbook has no sheets')
-  const records = XLSX.utils.sheet_to_json<Record<string, unknown>>(workbook.Sheets[sheetName], { defval: '' })
-  const { rows, fields } = normalizeRecords(records)
-  return analyzeRows(rows, fields, file.name, `Excel · ${sheetName}`, t0)
+  const { default: readXlsxFile } = await import('read-excel-file/browser')
+  const sheets = await readXlsxFile(file)
+  const worksheet = sheets.find((sheet) => sheet.data.length > 1) ?? sheets.find((sheet) => sheet.data.length > 0)
+  if (!worksheet) throw new Error('The workbook is empty')
+
+  const [header, ...dataRows] = worksheet.data
+  const fields = header.map((value) => cell(value).trim())
+  if (fields.every((field) => !field)) throw new Error('The selected sheet has no header row')
+  const records = dataRows.map((row) => Object.fromEntries(fields.map((field, index) => [field, row[index] ?? ''])))
+  const normalized = normalizeRecords(records)
+  return analyzeRows(normalized.rows, normalized.fields, file.name, `Excel · ${worksheet.sheet}`, t0)
 }
 
 /** Sniff text content when the extension is ambiguous. */

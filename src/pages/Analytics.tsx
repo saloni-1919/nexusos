@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
-import { BarChart3, ShoppingCart, Truck, Package, Users, DollarSign, TrendingUp, TrendingDown } from "lucide-react";
+import { BarChart3, ShoppingCart, Truck, Package, Users, DollarSign, TrendingUp, TrendingDown, type LucideIcon } from "lucide-react";
 
 export default function Analytics() {
   const { organizationId } = useAuth();
@@ -28,13 +28,13 @@ export default function Analytics() {
     { enabled: !!organizationId }
   );
 
-  if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
+  if (!organizationId) return <div className="py-12 text-center text-slate-500 dark:text-slate-400">Select an organization first</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold flex items-center gap-2"><BarChart3 className="w-6 h-6 text-blue-600" /> Analytics</h2>
-        <input type="month" value={period} onChange={e => setPeriod(e.target.value)} className="px-3 py-1.5 border rounded-md text-sm" />
+        <input type="month" aria-label="Analytics reporting period" value={period} onChange={e => setPeriod(e.target.value)} className="px-3 py-1.5 border rounded-md text-sm dark:bg-slate-800 dark:text-slate-100" />
       </div>
 
       <Tabs defaultValue="sales">
@@ -57,7 +57,7 @@ export default function Analytics() {
               {sales?.byStatus && Object.entries(sales.byStatus).map(([status, count]) => (
                 <div key={status} className="flex items-center gap-3">
                   <span className="text-sm w-24 capitalize">{status}</span>
-                  <Progress value={sales.totalOrders > 0 ? (count as number / sales.totalOrders) * 100 : 0} className="flex-1" />
+                  <Progress aria-label={`Order status: ${status}`} value={sales.totalOrders > 0 ? (count as number / sales.totalOrders) * 100 : 0} className="flex-1" />
                   <span className="text-sm font-medium w-8 text-right">{count as number}</span>
                 </div>
               ))}
@@ -67,14 +67,14 @@ export default function Analytics() {
             <CardHeader><CardTitle className="text-base">Top Products by Revenue</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {sales?.topProducts.map((p: any, i: number) => (
+                {sales?.topProducts.map((p, i: number) => (
                   <div key={i} className="flex items-center justify-between p-2 rounded hover:bg-slate-50">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-slate-400 w-4">{i + 1}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 w-4">{i + 1}</span>
                       <span className="text-sm font-medium">{p.name}</span>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className="text-xs text-slate-500">{p.qty} units</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{p.qty} units</span>
                       <span className="text-sm font-medium">${p.revenue.toFixed(2)}</span>
                     </div>
                   </div>
@@ -94,14 +94,14 @@ export default function Analytics() {
             <CardHeader><CardTitle className="text-base">Supplier Performance</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {procurement?.supplierPerformance.map((s: any, i: number) => (
+                {procurement?.supplierPerformance.map((s, i: number) => (
                   <div key={i} className="flex items-center justify-between p-2 rounded hover:bg-slate-50">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-slate-400 w-4">{i + 1}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 w-4">{i + 1}</span>
                       <span className="text-sm font-medium">{s.name}</span>
                     </div>
                     <div className="flex items-center gap-4">
-                      <span className="text-xs text-slate-500">{s.orders} orders</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400">{s.orders} orders</span>
                       <span className="text-sm font-medium">${s.spend.toFixed(2)}</span>
                     </div>
                   </div>
@@ -122,11 +122,11 @@ export default function Analytics() {
             <CardHeader><CardTitle className="text-base">Recent Stock Movements</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2 max-h-64 overflow-y-auto">
-                {inventory?.movements.map((m: any, i: number) => (
+                {inventory?.movements.map((m, i: number) => (
                   <div key={i} className="flex items-center justify-between p-2 rounded hover:bg-slate-50 text-sm">
                     <Badge variant="outline" className="capitalize text-xs">{m.type}</Badge>
                     <span className="font-medium">{m.quantity}</span>
-                    <span className="text-xs text-slate-400">{new Date(m.createdAt).toLocaleDateString()}</span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">{new Date(m.createdAt).toLocaleDateString()}</span>
                   </div>
                 ))}
               </div>
@@ -146,7 +146,7 @@ export default function Analytics() {
               {customers?.bySegment && Object.entries(customers.bySegment).map(([segment, count]) => (
                 <div key={segment} className="flex items-center gap-3">
                   <span className="text-sm w-24 capitalize">{segment}</span>
-                  <Progress value={customers.totalCustomers > 0 ? (count as number / customers.totalCustomers) * 100 : 0} className="flex-1" />
+                  <Progress aria-label={`Customer segment: ${segment}`} value={customers.totalCustomers > 0 ? (count as number / customers.totalCustomers) * 100 : 0} className="flex-1" />
                   <span className="text-sm font-medium w-8 text-right">{count as number}</span>
                 </div>
               ))}
@@ -156,10 +156,10 @@ export default function Analytics() {
             <CardHeader><CardTitle className="text-base">Top Customers</CardTitle></CardHeader>
             <CardContent>
               <div className="space-y-2">
-                {customers?.topCustomers.map((c: any, i: number) => (
+                {customers?.topCustomers.map((c, i: number) => (
                   <div key={i} className="flex items-center justify-between p-2 rounded hover:bg-slate-50">
                     <div className="flex items-center gap-3">
-                      <span className="text-xs text-slate-400 w-4">{i + 1}</span>
+                      <span className="text-xs text-slate-500 dark:text-slate-400 w-4">{i + 1}</span>
                       <span className="text-sm font-medium">{c.name}</span>
                       <Badge variant="outline" className="text-xs capitalize">{c.segment}</Badge>
                     </div>
@@ -175,13 +175,13 @@ export default function Analytics() {
   );
 }
 
-function MetricCard({ title, value, icon: Icon, trend }: any) {
+function MetricCard({ title, value, icon: Icon }: { title: string; value: string | number; icon: LucideIcon; trend?: "up" | "down" }) {
   return (
     <Card>
       <CardContent className="pt-6">
         <div className="flex items-center gap-3 mb-2">
-          <Icon className="w-4 h-4 text-slate-400" />
-          <span className="text-sm text-slate-500">{title}</span>
+          <Icon className="w-4 h-4 text-slate-500 dark:text-slate-400" />
+          <span className="text-sm text-slate-500 dark:text-slate-400">{title}</span>
         </div>
         <p className="text-2xl font-bold">{value}</p>
       </CardContent>

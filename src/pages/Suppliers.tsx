@@ -1,20 +1,21 @@
 import { useState } from "react";
-import { trpc } from "@/providers/trpc";
+import { trpc, type RouterOutputs } from "@/providers/trpc";
+
+type Supplier = RouterOutputs["supplier"]["list"][number];
 import { useAuth } from "@/providers/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Truck, Star, Archive } from "lucide-react";
+import { Search, Plus, Truck, Archive } from "lucide-react";
 
 export default function Suppliers() {
   const { organizationId } = useAuth();
   const [search, setSearch] = useState("");
   const [createOpen, setCreateOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
-  const [selectedSupplier, setSelectedSupplier] = useState<any>(null);
+  const [selectedSupplier, setSelectedSupplier] = useState<Supplier | null>(null);
 
   const utils = trpc.useUtils();
   const { data: suppliers, isLoading } = trpc.supplier.list.useQuery(
@@ -27,12 +28,12 @@ export default function Suppliers() {
 
   const [newSupplier, setNewSupplier] = useState({ name: "", code: "", email: "", phone: "", address: "", city: "", country: "", taxId: "", paymentTerms: "", leadTimeDays: 0 });
 
-  if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
+  if (!organizationId) return <div className="py-12 text-center text-slate-500 dark:text-slate-400">Select an organization first</div>;
   if (isLoading) return <div className="py-12 text-center">Loading suppliers...</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold">Suppliers</h2>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild><Button size="sm"><Plus className="w-4 h-4 mr-1" /> Add Supplier</Button></DialogTrigger>
@@ -64,7 +65,7 @@ export default function Suppliers() {
       </div>
 
       <div className="relative max-w-sm">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-400" />
         <Input placeholder="Search suppliers..." value={search} onChange={e => setSearch(e.target.value)} className="pl-9" />
       </div>
 
@@ -79,18 +80,18 @@ export default function Suppliers() {
                   </div>
                   <div>
                     <p className="font-medium">{s.name}</p>
-                    <p className="text-xs text-slate-400 font-mono">{s.code}</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{s.code}</p>
                   </div>
                 </div>
                 <Badge variant={s.isActive ? "default" : "secondary"} className="text-xs">{s.isActive ? "Active" : "Inactive"}</Badge>
               </div>
-              <div className="mt-3 space-y-1 text-sm text-slate-500">
+              <div className="mt-3 space-y-1 text-sm text-slate-500 dark:text-slate-400">
                 <p>{s.email}</p>
                 <p>{s.city}, {s.country}</p>
                 {s.leadTimeDays && <p>Lead time: {s.leadTimeDays} days</p>}
               </div>
               <div className="mt-3 flex gap-2">
-                <Button size="sm" variant="ghost" onClick={e => { e.stopPropagation(); archiveSupplier.mutate({ id: s.id }); }}>
+                <Button size="sm" variant="ghost" aria-label={`Archive ${s.name}`} onClick={e => { e.stopPropagation(); archiveSupplier.mutate({ id: s.id }); }}>
                   <Archive className="w-3 h-3" />
                 </Button>
               </div>
@@ -98,7 +99,7 @@ export default function Suppliers() {
           </Card>
         ))}
       </div>
-      {suppliers?.length === 0 && <p className="text-center text-sm text-slate-400 py-8">No suppliers found</p>}
+      {suppliers?.length === 0 && <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No suppliers found</p>}
 
       {/* Detail Dialog */}
       <Dialog open={detailOpen} onOpenChange={setDetailOpen}>

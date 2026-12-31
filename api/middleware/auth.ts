@@ -1,5 +1,5 @@
 import { createMiddleware } from "hono/factory";
-import { validateSession } from "../services/auth";
+import { getAccessibleOrganizationId, validateSession } from "../services/auth";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import type { Context, Next } from "hono";
 
@@ -34,7 +34,9 @@ export const authMiddleware = createMiddleware(async (c: Context, next: Next) =>
       };
       auth.session = { id: result.session.id, token };
       auth.isAuthenticated = true;
-      auth.isSuperAdmin = result.user.email === process.env.SUPER_ADMIN_EMAIL;
+      auth.organizationId = await getAccessibleOrganizationId(result.user.id, auth.organizationId);
+      const superAdminEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+      auth.isSuperAdmin = Boolean(superAdminEmail && superAdminEmail !== "demo@nexusos.io" && result.user.email.toLowerCase() === superAdminEmail);
     }
   }
 

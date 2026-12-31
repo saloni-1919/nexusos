@@ -3,10 +3,10 @@ import { requireSuperAdmin } from "../middleware/auth";
 import { getDb } from "../queries/connection";
 import {
   users, sessions, organizations, memberships, roles, auditLogs,
-  products, suppliers, purchaseOrders, customers, salesOrders,
-  datasets, dashboards, workflows, aiUsage, notifications,
+  products, purchaseOrders,
+  datasets, dashboards, workflows, aiUsage,
 } from "@db/schema";
-import { eq, desc, count, sql, and, gte } from "drizzle-orm";
+import { eq, desc, count, sql, gte } from "drizzle-orm";
 
 const admin = new Hono();
 
@@ -64,7 +64,7 @@ admin.get("/users", async (c) => {
   const limit = parseInt(c.req.query("limit") || "20");
   const search = c.req.query("search");
 
-  let query = db.select().from(users).orderBy(desc(users.createdAt));
+  const query = db.select().from(users).orderBy(desc(users.createdAt));
   const allUsers = await query;
 
   let filtered = allUsers;
@@ -213,7 +213,7 @@ admin.get("/audit-logs", async (c) => {
   const action = c.req.query("action");
   const outcome = c.req.query("outcome");
 
-  let query = db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt));
+  const query = db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt));
   const allLogs = await query;
 
   let filtered = allLogs;

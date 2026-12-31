@@ -3,6 +3,32 @@ import { createRouter, adminQuery, adminMutation } from "../middleware";
 import { getDb } from "../queries/connection";
 import { users, sessions, organizations, memberships, roles, auditLogs, products, purchaseOrders, datasets, dashboards, workflows, aiUsage } from "@db/schema";
 import { eq, desc, count, sql, gte } from "drizzle-orm";
+import fs from "node:fs/promises";
+import { logFilePath } from "../lib/logger";
+import { scrubValue } from "../lib/scrub";
+
+const adminUserSelection = {
+  id: users.id,
+  email: users.email,
+  name: users.name,
+  avatarUrl: users.avatarUrl,
+  emailVerified: users.emailVerified,
+  mfaEnabled: users.mfaEnabled,
+  status: users.status,
+  lastLoginAt: users.lastLoginAt,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+};
+
+const adminSessionSelection = {
+  id: sessions.id,
+  userId: sessions.userId,
+  deviceInfo: sessions.deviceInfo,
+  ipAddress: sessions.ipAddress,
+  expiresAt: sessions.expiresAt,
+  revokedAt: sessions.revokedAt,
+  createdAt: sessions.createdAt,
+};
 
 export const adminRouter = createRouter({
   overview: adminQuery.query(async () => {
@@ -21,7 +47,7 @@ export const adminRouter = createRouter({
       db.select({ count: count() }).from(workflows),
     ]);
 
-    const recentUsers = await db.select().from(users).orderBy(desc(users.createdAt)).limit(5);
+    const recentUsers = await db.select(adminUserSelection).from(users).orderBy(desc(users.createdAt)).limit(5);
     const recentOrgs = await db.select().from(organizations).orderBy(desc(organizations.createdAt)).limit(5);
     const recentAudit = await db.select().from(auditLogs).orderBy(desc(auditLogs.createdAt)).limit(10);
 
@@ -48,7 +74,7 @@ export const adminRouter = createRouter({
     search: z.string().optional(),
   })).query(async ({ input }) => {
     const db = getDb();
-    const allUsers = await db.select().from(users).orderBy(desc(users.createdAt));
+    const allUsers = await db.select(adminUserSelection).from(users).orderBy(desc(users.createdAt));
     let filtered = allUsers;
     if (input.search) {
       const s = input.search.toLowerCase();
@@ -61,9 +87,9 @@ export const adminRouter = createRouter({
 
   userDetail: adminQuery.input(z.object({ id: z.string() })).query(async ({ input }) => {
     const db = getDb();
-    const [user] = await db.select().from(users).where(eq(users.id, input.id)).limit(1);
+    const [user] = await db.select(adminUserSelection).from(users).where(eq(users.id, input.id)).limit(1);
     if (!user) throw new Error("User not found");
-    const userSessions = await db.select().from(sessions).where(eq(sessions.userId, input.id)).orderBy(desc(sessions.createdAt)).limit(10);
+    const userSessions = await db.select(adminSessionSelection).from(sessions).where(eq(sessions.userId, input.id)).orderBy(desc(sessions.createdAt)).limit(10);
     const userOrgs = await db.select({ membership: memberships, organization: organizations, role: roles })
       .from(memberships)
       .innerJoin(organizations, eq(memberships.organizationId, organizations.id))
@@ -127,6 +153,66 @@ export const adminRouter = createRouter({
     const total = allLogs.length;
     const start = (input.page - 1) * input.limit;
     return { items: allLogs.slice(start, start + input.limit), pagination: { page: input.page, limit: input.limit, total, pages: Math.ceil(total / input.limit) } };
+  }),
+
+  systemMetrics: adminQuery.query(async () => {
+    const memory = process.memoryUsage();
+    const databaseStarted = performance.now();
+    let databaseConnected = false;
+    let databaseError: string | null = null;
+    try {
+      await getDb().select({ id: users.id }).from(users).limit(1);
+      databaseConnected = true;
+    } catch (error) {
+      databaseError = error instanceof Error ? error.message.slice(0, 300) : "Database check failed";
+    }
+    return {
+      checkedAt: new Date(),
+      process: {
+        uptimeSeconds: Math.floor(process.uptime()),
+        rssMb: Math.round(memory.rss / 104857.6) / 10,
+        heapUsedMb: Math.round(memory.heapUsed / 104857.6) / 10,
+        heapTotalMb: Math.round(memory.heapTotal / 104857.6) / 10,
+        externalMb: Math.round(memory.external / 104857.6) / 10,
+        nodeVersion: process.version,
+        platform: process.platform,
+      },
+      database: { connected: databaseConnected, latencyMs: Math.round((performance.now() - databaseStarted) * 100) / 100, error: databaseError },
+      email: { configured: Boolean(process.env.SENDGRID_API_KEY && process.env.SENDGRID_FROM_EMAIL) },
+    };
+  }),
+
+  runtimeLogs: adminQuery.input(z.object({
+    level: z.enum(["all", "debug", "info", "warn", "error"]).default("all"),
+    search: z.string().max(200).optional(), limit: z.number().int().min(1).max(200).default(100),
+  })).query(async ({ input }) => {
+    let text = "";
+    try {
+      const handle = await fs.open(logFilePath, "r");
+      try {
+        const stat = await handle.stat();
+        const size = Math.min(stat.size, 512 * 1024);
+        const buffer = Buffer.alloc(size);
+        await handle.read(buffer, 0, size, Math.max(0, stat.size - size));
+        text = buffer.toString("utf8");
+      } finally { await handle.close(); }
+    } catch { return { items: [], fileAvailable: false }; }
+    const search = input.search?.trim().toLowerCase();
+    const items = text.split("\n").filter(Boolean).flatMap((line) => {
+      try {
+        const value = JSON.parse(line) as Record<string, unknown>;
+        const level = String(value.level ?? "info");
+        if (input.level !== "all" && level !== input.level) return [];
+        if (search && !line.toLowerCase().includes(search)) return [];
+        return [{
+          ts: String(value.ts ?? ""), level, source: String(value.source ?? "server"),
+          requestId: value.requestId ? String(value.requestId) : null,
+          msg: String(scrubValue(value.msg) ?? "").slice(0, 4000),
+          stack: value.stack ? String(scrubValue(value.stack)).slice(0, 8000) : null,
+        }];
+      } catch { return []; }
+    });
+    return { items: items.slice(-input.limit).reverse(), fileAvailable: true };
   }),
 
   aiUsage: adminQuery.input(z.object({

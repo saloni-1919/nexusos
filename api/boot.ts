@@ -2,8 +2,9 @@ import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { logger as honoLogger } from "hono/logger";
+import { serve } from "@hono/node-server";
 import { serveStatic } from "@hono/node-server/serve-static";
-import { trpcServer } from "@trpc/server/adapters/fetch";
+import { fetchRequestHandler } from "@trpc/server/adapters/fetch";
 import { appRouter } from "./router";
 import { createContext } from "./context";
 import { log } from "./lib/logger";
@@ -16,6 +17,7 @@ import adminRoutes from "./routes/admin";
 import { authMiddleware } from "./middleware/auth";
 import { securityHeaders } from "./middleware/security";
 import { rateLimitMiddleware } from "./middleware/ratelimit";
+import { notificationRoutes } from "./routes/notifications";
 
 const app = new Hono();
 
@@ -37,13 +39,25 @@ app.use(async (c, next) => {
 app.use(honoLogger((str) => log.info(str)));
 
 // ── CORS ─────────────────────────────────────────────────────
-app.use(cors({
-  origin: ["https://saloni-1919.github.io", "http://localhost:3000", "http://localhost:5173"],
-  allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-  allowHeaders: ["Content-Type", "Authorization", "X-Request-Id", "X-Organization-Id", "X-Workspace-Id"],
-  credentials: true,
-  maxAge: 86400,
-}));
+app.use(
+  cors({
+    origin: [
+      "https://saloni-1919.github.io",
+      "http://localhost:3000",
+      "http://localhost:5173",
+    ],
+    allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowHeaders: [
+      "Content-Type",
+      "Authorization",
+      "X-Request-Id",
+      "X-Organization-Id",
+      "X-Workspace-Id",
+    ],
+    credentials: true,
+    maxAge: 86400,
+  }),
+);
 
 // ── Body limits ──────────────────────────────────────────────
 app.use("/api/trpc/*", bodyLimit({ maxSize: 50 * 1024 * 1024 }));
@@ -61,15 +75,27 @@ app.use("/api/*", authMiddleware);
 // ── REST routes ──────────────────────────────────────────────
 app.route("/api/auth", authRoutes);
 app.route("/api/admin", adminRoutes);
+app.route("/api/notifications", notificationRoutes);
 app.route("/api", nexusRoutes);
 
 // ── tRPC ─────────────────────────────────────────────────────
-app.use("/api/trpc/*", trpcServer({ router: appRouter, createContext }));
+app.use("/api/trpc/*", (c) =>
+  fetchRequestHandler({
+    req: c.req.raw,
+    router: appRouter,
+    createContext,
+    endpoint: "/api/trpc",
+  }),
+);
 
 // ── Static files (production) ────────────────────────────────
-if (env.NODE_ENV === "production") {
+if (env.isProduction) {
   app.use("/*", serveStatic({ root: "./dist/public" }));
   app.get("*", serveStatic({ path: "./dist/public/index.html" }));
+
+  serve({ fetch: app.fetch, port: 3000, hostname: "0.0.0.0" }, (info) => {
+    log.info(`NexusOS production server listening on port ${info.port}`);
+  });
 }
 
 export default app;

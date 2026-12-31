@@ -35,12 +35,61 @@
   }
 }
 
+@layer components {
+  .app-theme {
+    color-scheme: light;
+    --background: 0 0% 100%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 221 83% 53%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 40% 96%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 40% 96%;
+    --muted-foreground: 215 16% 42%;
+    --accent: 210 40% 96%;
+    --accent-foreground: 222 47% 11%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 214 32% 91%;
+    --input: 214 32% 91%;
+    --ring: 221 83% 53%;
+  }
+  .app-theme.dark {
+    color-scheme: dark;
+    --background: 222 26% 5%;
+    --foreground: 44 22% 92%;
+    --card: 220 22% 8%;
+    --card-foreground: 44 22% 92%;
+    --popover: 220 24% 8%;
+    --popover-foreground: 44 22% 92%;
+    --primary: 38 84% 56%;
+    --primary-foreground: 222 30% 7%;
+    --secondary: 220 16% 14%;
+    --secondary-foreground: 44 20% 90%;
+    --muted: 220 16% 12%;
+    --muted-foreground: 219 12% 72%;
+    --accent: 220 16% 14%;
+    --accent-foreground: 44 22% 92%;
+    --border: 220 14% 16%;
+    --input: 220 14% 20%;
+    --ring: 38 84% 56%;
+  }
+}
+
 @layer base {
   * {
     @apply border-border;
   }
   html {
     scrollbar-color: hsl(220 14% 24%) hsl(222 26% 5%);
+    overflow-x: clip;
+  }
+  #root {
+    overflow-x: clip;
   }
   body {
     @apply bg-background text-foreground font-display antialiased;
@@ -169,5 +218,37 @@
   .animate-glow-drift,
   .animate-scroll-hint {
     animation: none;
+  }
+}
+
+/* BI builder: warm drafting surface with a precise canvas grid. */
+.bi-canvas {
+  background-color: #faf9f6;
+  background-image: radial-gradient(circle, rgb(55 55 55 / 14%) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.react-grid-item.react-grid-placeholder {
+  background: #0064e6 !important;
+  border: 1px dashed #00aaff !important;
+  border-radius: 12px;
+  opacity: 0.18;
+}
+
+.react-grid-item > .react-resizable-handle::after {
+  border-color: #64748b !important;
+}
+
+@media (max-width: 1023px) {
+  .react-grid-item {
+    position: relative !important;
+    transform: none !important;
+    width: 100% !important;
+    height: 360px !important;
+    margin-bottom: 12px;
+  }
+
+  .react-grid-layout {
+    height: auto !important;
   }
 }

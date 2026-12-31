@@ -1,7 +1,17 @@
 import { getDb } from "../queries/connection";
-import { users, sessions, loginHistory, passwordResets, emailVerifications, organizations, memberships, roles } from "@db/schema";
-import { eq, and, gt } from "drizzle-orm";
+import { users, sessions, loginHistory, organizations, memberships, roles, workspaces } from "@db/schema";
+import { and, eq } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+
+export class AuthServiceError extends Error {
+  public readonly code: "CONFLICT" | "UNAUTHORIZED" | "FORBIDDEN";
+
+  constructor(message: string, code: "CONFLICT" | "UNAUTHORIZED" | "FORBIDDEN") {
+    super(message);
+    this.name = "AuthServiceError";
+    this.code = code;
+  }
+}
 
 // PBKDF2 password hashing using Web Crypto API
 async function hashPassword(password: string): Promise<string> {
@@ -64,7 +74,7 @@ export async function seedRoles() {
 export async function registerUser(email: string, password: string, name: string) {
   const db = getDb();
   const existing = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (existing.length > 0) throw new Error("Email already registered");
+  if (existing.length > 0) throw new AuthServiceError("Email already registered", "CONFLICT");
 
   const userId = createId();
   const passwordHash = await hashPassword(password);
@@ -83,8 +93,8 @@ export async function registerUser(email: string, password: string, name: string
 export async function loginUser(email: string, password: string, deviceInfo?: string, ipAddress?: string) {
   const db = getDb();
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
-  if (!user) throw new Error("Invalid credentials");
-  if (user.status !== "active") throw new Error("Account suspended");
+  if (!user) throw new AuthServiceError("Invalid credentials", "UNAUTHORIZED");
+  if (user.status !== "active") throw new AuthServiceError("Account suspended", "FORBIDDEN");
 
   const valid = await verifyPassword(password, user.passwordHash || "");
   if (!valid) {
@@ -96,7 +106,7 @@ export async function loginUser(email: string, password: string, deviceInfo?: st
       success: false,
       failureReason: "Invalid password",
     });
-    throw new Error("Invalid credentials");
+    throw new AuthServiceError("Invalid credentials", "UNAUTHORIZED");
   }
 
   const sessionId = createId();
@@ -200,6 +210,46 @@ export async function getUserOrganizations(userId: string) {
 export async function getOrganizationWorkspaces(organizationId: string) {
   const db = getDb();
   return db.select().from(workspaces).where(eq(workspaces.organizationId, organizationId));
+}
+
+export async function getAccessibleOrganizationId(userId: string, organizationId?: string | null) {
+  if (!organizationId) return null;
+  const [membership] = await getDb().select({ id: memberships.id }).from(memberships).where(
+    and(eq(memberships.userId, userId), eq(memberships.organizationId, organizationId)),
+  ).limit(1);
+  return membership ? organizationId : null;
+}
+
+export async function getActiveOrganizationContext(
+  userId: string,
+  requestedOrganizationId?: string | null,
+  requestedWorkspaceId?: string | null,
+) {
+  const userOrganizations = await getUserOrganizations(userId);
+  const activeOrganization = (requestedOrganizationId
+    ? userOrganizations.find((entry) => entry.organization.id === requestedOrganizationId)
+    : userOrganizations[0]) ?? userOrganizations[0];
+
+  if (!activeOrganization) {
+    return {
+      organizationId: null,
+      workspaceId: null,
+      organizations: userOrganizations,
+      workspaces: [],
+    };
+  }
+
+  const organizationWorkspaces = await getOrganizationWorkspaces(activeOrganization.organization.id);
+  const workspaceId = requestedWorkspaceId && organizationWorkspaces.some((workspace) => workspace.id === requestedWorkspaceId)
+    ? requestedWorkspaceId
+    : organizationWorkspaces[0]?.id ?? null;
+
+  return {
+    organizationId: activeOrganization.organization.id,
+    workspaceId,
+    organizations: userOrganizations,
+    workspaces: organizationWorkspaces,
+  };
 }
 
 export { hashPassword, verifyPassword, generateToken };

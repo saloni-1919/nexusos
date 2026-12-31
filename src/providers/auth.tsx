@@ -1,4 +1,11 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useCallback,
+  type ReactNode,
+} from "react";
 
 interface User {
   id: string;
@@ -34,7 +41,12 @@ interface AuthState {
 
 interface AuthContextType extends AuthState {
   login: (email: string, password: string) => Promise<void>;
-  register: (data: { email: string; password: string; name: string; organizationName?: string }) => Promise<void>;
+  register: (data: {
+    email: string;
+    password: string;
+    name: string;
+    organizationName?: string;
+  }) => Promise<void>;
   logout: () => Promise<void>;
   switchOrganization: (orgId: string) => Promise<void>;
   switchWorkspace: (wsId: string) => void;
@@ -59,31 +71,39 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refreshUser = useCallback(async () => {
     try {
-      const res = await fetch(`${API_BASE}/api/me`, { credentials: "include" });
+      const res = await fetch(`${API_BASE}/api/auth/me`, {
+        credentials: "include",
+      });
       if (res.ok) {
         const data = await res.json();
+        const isAuthenticated = Boolean(data.user);
         setState({
-          user: data.user,
-          organizationId: data.organizationId,
-          workspaceId: data.workspaceId,
+          user: data.user || null,
+          organizationId: data.organizationId || null,
+          workspaceId: data.workspaceId || null,
           organizations: data.organizations || [],
           workspaces: data.workspaces || [],
-          isAuthenticated: true,
-          isSuperAdmin: data.isSuperAdmin,
+          isAuthenticated,
+          isSuperAdmin: isAuthenticated && Boolean(data.isSuperAdmin),
           isLoading: false,
         });
-        if (data.organizationId) localStorage.setItem("nexus-org", data.organizationId);
-        if (data.workspaceId) localStorage.setItem("nexus-ws", data.workspaceId);
+        if (data.organizationId)
+          localStorage.setItem("nexus-org", data.organizationId);
+        if (data.workspaceId)
+          localStorage.setItem("nexus-ws", data.workspaceId);
       } else {
-        setState(s => ({ ...s, isLoading: false, isAuthenticated: false }));
+        setState((s) => ({ ...s, isLoading: false, isAuthenticated: false }));
       }
     } catch {
-      setState(s => ({ ...s, isLoading: false, isAuthenticated: false }));
+      setState((s) => ({ ...s, isLoading: false, isAuthenticated: false }));
     }
   }, []);
 
   useEffect(() => {
-    refreshUser();
+    const timeout = window.setTimeout(() => {
+      void refreshUser();
+    }, 0);
+    return () => window.clearTimeout(timeout);
   }, [refreshUser]);
 
   const login = async (email: string, password: string) => {
@@ -98,6 +118,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error(err.error?.message || "Login failed");
     }
     const data = await res.json();
+    if (data.session?.token)
+      localStorage.setItem("nexus_session", data.session.token);
     setState({
       user: data.user,
       organizationId: data.organizations[0]?.id || null,
@@ -111,9 +133,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (data.organizations[0]) {
       localStorage.setItem("nexus-org", data.organizations[0].id);
     }
+    await refreshUser();
   };
 
-  const register = async (data: { email: string; password: string; name: string; organizationName?: string }) => {
+  const register = async (data: {
+    email: string;
+    password: string;
+    name: string;
+    organizationName?: string;
+  }) => {
     const res = await fetch(`${API_BASE}/api/auth/register`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -128,7 +156,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const logout = async () => {
-    await fetch(`${API_BASE}/api/auth/logout`, { method: "POST", credentials: "include" });
+    await fetch(`${API_BASE}/api/auth/logout`, {
+      method: "POST",
+      credentials: "include",
+    });
     setState({
       user: null,
       organizationId: null,
@@ -141,6 +172,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     localStorage.removeItem("nexus-org");
     localStorage.removeItem("nexus-ws");
+    localStorage.removeItem("nexus_session");
   };
 
   const switchOrganization = async (orgId: string) => {
@@ -152,7 +184,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     if (!res.ok) throw new Error("Failed to switch organization");
     const data = await res.json();
-    setState(s => ({
+    setState((s) => ({
       ...s,
       organizationId: data.organizationId,
       workspaceId: data.workspaceId,
@@ -163,12 +195,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   const switchWorkspace = (wsId: string) => {
-    setState(s => ({ ...s, workspaceId: wsId }));
+    setState((s) => ({ ...s, workspaceId: wsId }));
     localStorage.setItem("nexus-ws", wsId);
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, register, logout, switchOrganization, switchWorkspace, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        ...state,
+        login,
+        register,
+        logout,
+        switchOrganization,
+        switchWorkspace,
+        refreshUser,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

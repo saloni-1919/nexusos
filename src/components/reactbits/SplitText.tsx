@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { gsap } from '@/lib/gsapSetup'
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 
@@ -38,20 +38,23 @@ export function SplitText({ text, className, as = 'span', delay = 0, stagger = 0
   }, [text, delay, stagger, reduced])
 
   const words = text.split(' ')
-  return createElement(
-    as,
-    { ref, className, 'aria-label': text },
-    words.map((word, wi) => (
-      <span key={wi} aria-hidden="true" className="inline-block overflow-hidden align-bottom pb-[0.1em] -mb-[0.1em]">
-        <span className="inline-block whitespace-nowrap">
-          {word.split('').map((char, ci) => (
-            <span key={ci} className="st-char inline-block will-change-transform">
-              {char}
-            </span>
-          ))}
+  const Component = as
+  const setElementRef = (element: HTMLElement | null) => { ref.current = element }
+  return (
+    <Component ref={setElementRef} className={className}>
+      <span className="sr-only">{text}</span>
+      {words.map((word, wi) => (
+        <span key={wi} aria-hidden="true" className="inline-block overflow-hidden align-bottom pb-[0.1em] -mb-[0.1em]">
+          <span className="inline-block whitespace-nowrap">
+            {word.split('').map((char, ci) => (
+              <span key={ci} className="st-char inline-block will-change-transform">
+                {char}
+              </span>
+            ))}
+          </span>
+          {wi < words.length - 1 ? <span className="inline-block">{" "}</span> : null}
         </span>
-        {wi < words.length - 1 ? <span className="inline-block"> </span> : null}
-      </span>
-    )),
+      ))}
+    </Component>
   )
 }

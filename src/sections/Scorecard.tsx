@@ -9,6 +9,12 @@ import { REVENUE_SERIES, SCORECARD_KPIS, type ScorecardKpi } from '@/data/conten
 import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { cn } from '@/lib/utils'
 
+const W = 600
+const H = 240
+const PAD = { t: 20, r: 16, b: 30, l: 44 }
+const REVENUE_MIN = 150
+const REVENUE_MAX = 280
+
 const TONE = {
   good: { icon: TrendingUp, className: 'text-signal' },
   warn: { icon: AlertTriangle, className: 'text-primary' },
@@ -74,15 +80,9 @@ function RevenueChart() {
   const wrapRef = useRef<HTMLDivElement>(null)
   const reduced = useReducedMotion()
 
-  const W = 600
-  const H = 240
-  const PAD = { t: 20, r: 16, b: 30, l: 44 }
-  const min = 150
-  const max = 280
-
   const { line, area, points } = useMemo(() => {
     const x = (i: number) => PAD.l + (i * (W - PAD.l - PAD.r)) / (REVENUE_SERIES.length - 1)
-    const y = (v: number) => PAD.t + (1 - (v - min) / (max - min)) * (H - PAD.t - PAD.b)
+    const y = (v: number) => PAD.t + (1 - (v - REVENUE_MIN) / (REVENUE_MAX - REVENUE_MIN)) * (H - PAD.t - PAD.b)
     const pts = REVENUE_SERIES.map((d, i) => ({ x: x(i), y: y(d.value), ...d }))
     const linePath = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ')
     const areaPath = `${linePath} L${x(REVENUE_SERIES.length - 1).toFixed(1)},${H - PAD.b} L${PAD.l},${H - PAD.b} Z`
@@ -113,7 +113,7 @@ function RevenueChart() {
   }, [reduced])
 
   const gridValues = [150, 180, 210, 240, 270]
-  const y = (v: number) => PAD.t + (1 - (v - min) / (max - min)) * (H - PAD.t - PAD.b)
+  const y = (v: number) => PAD.t + (1 - (v - REVENUE_MIN) / (REVENUE_MAX - REVENUE_MIN)) * (H - PAD.t - PAD.b)
 
   return (
     <div ref={wrapRef} className="rounded-xl border border-border bg-card p-5 md:p-6">

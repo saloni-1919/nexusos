@@ -2,8 +2,17 @@ import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
 import { suppliers, supplierProducts, products } from "@db/schema";
-import { eq, and, desc } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { TRPCError } from "@trpc/server";
+import { assertOrganizationMember } from "../services/tenant";
+
+async function getSupplier(id: string, userId: string) {
+  const [supplier] = await getDb().select().from(suppliers).where(eq(suppliers.id, id)).limit(1);
+  if (!supplier) throw new TRPCError({ code: "NOT_FOUND", message: "Supplier not found" });
+  await assertOrganizationMember(userId, supplier.organizationId);
+  return supplier;
+}
 
 export const supplierRouter = createRouter({
   list: authedQuery.input(z.object({
@@ -20,10 +29,9 @@ export const supplierRouter = createRouter({
 
   get: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    const [supplier] = await db.select().from(suppliers).where(eq(suppliers.id, input.id)).limit(1);
-    if (!supplier) throw new Error("Supplier not found");
+    const supplier = await getSupplier(input.id, ctx.auth.user!.id);
     const linkedProducts = await db.select({
       sp: supplierProducts,
       product: products,
@@ -65,8 +73,9 @@ export const supplierRouter = createRouter({
     paymentTerms: z.string().optional(),
     leadTimeDays: z.number().optional(),
     isActive: z.boolean().optional(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getSupplier(input.id, ctx.auth.user!.id);
     const { id, ...data } = input;
     await db.update(suppliers).set(data).where(eq(suppliers.id, id));
     return { ok: true };
@@ -80,18 +89,31 @@ export const supplierRouter = createRouter({
     minOrderQty: z.number().default(1),
     isPreferred: z.boolean().default(false),
     organizationId: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    const supplier = await getSupplier(input.supplierId, ctx.auth.user!.id);
+    if (supplier.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Supplier is not in this organization" });
+    }
+    const [product] = await db.select({ id: products.id, organizationId: products.organizationId }).from(products)
+      .where(eq(products.id, input.productId)).limit(1);
+    if (!product || product.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Product is not in this organization" });
+    }
     await db.insert(supplierProducts).values({
-      id: createId(), ...input,
-    }).onDuplicateKeyUpdate({ set: { supplierPrice: input.supplierPrice?.toString() } });
+      id: createId(),
+      ...input,
+      supplierPrice: input.supplierPrice === undefined ? undefined : String(input.supplierPrice),
+      minOrderQty: String(input.minOrderQty),
+    }).onDuplicateKeyUpdate({ set: { supplierPrice: input.supplierPrice?.toString(), minOrderQty: String(input.minOrderQty) } });
     return { ok: true };
   }),
 
   delete: authedMutation.input(z.object({
     id: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getSupplier(input.id, ctx.auth.user!.id);
     await db.update(suppliers).set({ isActive: false }).where(eq(suppliers.id, input.id));
     return { ok: true };
   }),

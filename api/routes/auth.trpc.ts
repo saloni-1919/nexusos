@@ -1,34 +1,33 @@
 import { z } from "zod";
-import { createRouter, publicQuery, publicMutation, authedQuery, authedMutation } from "../middleware";
-import { registerUser, loginUser, logoutUser, createOrganization, getUserOrganizations, getOrganizationWorkspaces, validateSession } from "../services/auth";
+import { createRouter, publicQuery, publicMutation, authedMutation } from "../middleware";
+import { registerUser, loginUser, logoutUser, createOrganization, getUserOrganizations, getOrganizationWorkspaces, getActiveOrganizationContext, AuthServiceError } from "../services/auth";
+import { TRPCError } from "@trpc/server";
 import { getDb } from "../queries/connection";
-import { users, sessions, organizations, memberships, roles, auditLogs } from "@db/schema";
-import { eq, and, desc } from "drizzle-orm";
-import { createId } from "@paralleldrive/cuid2";
+import { memberships } from "@db/schema";
+import { eq, and } from "drizzle-orm";
 
 export const authRouter = createRouter({
   me: publicQuery.query(async ({ ctx }) => {
     if (!ctx.auth.isAuthenticated || !ctx.auth.user) {
       return null;
     }
-    const orgs = await getUserOrganizations(ctx.auth.user.id);
-    let workspaces: any[] = [];
-    const activeOrgId = ctx.auth.organizationId || orgs[0]?.organization.id;
-    if (activeOrgId) {
-      workspaces = await getOrganizationWorkspaces(activeOrgId);
-    }
+    const context = await getActiveOrganizationContext(
+      ctx.auth.user.id,
+      ctx.auth.organizationId,
+      ctx.auth.workspaceId,
+    );
     return {
       user: ctx.auth.user,
-      organizationId: activeOrgId,
-      workspaceId: ctx.auth.workspaceId,
-      organizations: orgs.map(o => ({
+      organizationId: context.organizationId,
+      workspaceId: context.workspaceId,
+      organizations: context.organizations.map(o => ({
         id: o.organization.id,
         name: o.organization.name,
         slug: o.organization.slug,
         role: o.role.slug,
         logoUrl: o.organization.logoUrl,
       })),
-      workspaces: workspaces.map(w => ({ id: w.id, name: w.name, slug: w.slug })),
+      workspaces: context.workspaces.map(w => ({ id: w.id, name: w.name, slug: w.slug })),
       isSuperAdmin: ctx.auth.isSuperAdmin,
     };
   }),
@@ -39,7 +38,15 @@ export const authRouter = createRouter({
     name: z.string().min(1),
     organizationName: z.string().min(1).optional(),
   })).mutation(async ({ input }) => {
-    const user = await registerUser(input.email, input.password, input.name);
+    let user: Awaited<ReturnType<typeof registerUser>>;
+    try {
+      user = await registerUser(input.email, input.password, input.name);
+    } catch (error) {
+      if (error instanceof AuthServiceError) {
+        throw new TRPCError({ code: error.code, message: error.message });
+      }
+      throw error;
+    }
     let orgData = null;
     if (input.organizationName) {
       orgData = await createOrganization(input.organizationName, input.organizationName.toLowerCase().replace(/\s+/g, "-"), user.id);
@@ -50,9 +57,17 @@ export const authRouter = createRouter({
   login: publicMutation.input(z.object({
     email: z.string().email(),
     password: z.string().min(1),
-  })).mutation(async ({ input, ctx }) => {
+  })).mutation(async ({ input }) => {
     const deviceInfo = "trpc-client";
-    const result = await loginUser(input.email, input.password, deviceInfo);
+    let result: Awaited<ReturnType<typeof loginUser>>;
+    try {
+      result = await loginUser(input.email, input.password, deviceInfo);
+    } catch (error) {
+      if (error instanceof AuthServiceError) {
+        throw new TRPCError({ code: error.code, message: error.message });
+      }
+      throw error;
+    }
     const orgs = await getUserOrganizations(result.user.id);
     return {
       user: result.user,

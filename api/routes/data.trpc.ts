@@ -4,6 +4,22 @@ import { getDb } from "../queries/connection";
 import { dataConnections, datasets } from "@db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { TRPCError } from "@trpc/server";
+import { assertOrganizationMember, assertWorkspaceAccess } from "../services/tenant";
+
+async function getConnection(id: string, userId: string) {
+  const [connection] = await getDb().select().from(dataConnections).where(eq(dataConnections.id, id)).limit(1);
+  if (!connection) throw new TRPCError({ code: "NOT_FOUND", message: "Connection not found" });
+  await assertOrganizationMember(userId, connection.organizationId);
+  return connection;
+}
+
+async function getAuthorizedDataset(id: string, userId: string) {
+  const [dataset] = await getDb().select().from(datasets).where(eq(datasets.id, id)).limit(1);
+  if (!dataset) throw new TRPCError({ code: "NOT_FOUND", message: "Dataset not found" });
+  await assertOrganizationMember(userId, dataset.organizationId);
+  return dataset;
+}
 
 export const dataRouter = createRouter({
   connections: authedQuery.input(z.object({
@@ -16,11 +32,12 @@ export const dataRouter = createRouter({
   createConnection: authedMutation.input(z.object({
     name: z.string().min(1),
     type: z.enum(["mysql", "postgres", "sqlite", "csv", "excel", "json", "xml", "parquet", "s3", "rest_api", "google_sheets"]),
-    config: z.record(z.unknown()),
+    config: z.record(z.string(), z.unknown()),
     organizationId: z.string(),
     workspaceId: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertWorkspaceAccess(ctx.auth.user!.id, input.organizationId, input.workspaceId);
     const id = createId();
     await db.insert(dataConnections).values({
       id, name: input.name, type: input.type, config: input.config,
@@ -32,18 +49,19 @@ export const dataRouter = createRouter({
 
   testConnection: authedMutation.input(z.object({
     id: z.string(),
-  })).mutation(async ({ input }) => {
-    const db = getDb();
-    const [conn] = await db.select().from(dataConnections).where(eq(dataConnections.id, input.id)).limit(1);
-    if (!conn) throw new Error("Connection not found");
-    // Simple test based on type
-    return { success: true, message: `Connection ${conn.name} is reachable` };
+  })).mutation(async ({ input, ctx }) => {
+    const connection = await getConnection(input.id, ctx.auth.user!.id);
+    return {
+      success: false,
+      message: `${connection.name} is accessible, but live connector validation is not implemented for ${connection.type}.`,
+    };
   }),
 
   deleteConnection: authedMutation.input(z.object({
     id: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getConnection(input.id, ctx.auth.user!.id);
     await db.update(dataConnections).set({ isActive: false }).where(eq(dataConnections.id, input.id));
     return { ok: true };
   }),
@@ -54,9 +72,9 @@ export const dataRouter = createRouter({
     workspaceId: z.string().optional(),
   })).query(async ({ input }) => {
     const db = getDb();
-    let query = db.select().from(datasets).where(eq(datasets.organizationId, input.organizationId));
-    if (input.workspaceId) query = db.select().from(datasets).where(and(eq(datasets.organizationId, input.organizationId), eq(datasets.workspaceId, input.workspaceId))) as any;
-    return query.orderBy(desc(datasets.createdAt));
+    const conditions = [eq(datasets.organizationId, input.organizationId)];
+    if (input.workspaceId) conditions.push(eq(datasets.workspaceId, input.workspaceId));
+    return db.select().from(datasets).where(and(...conditions)).orderBy(desc(datasets.createdAt));
   }),
 
   createDataset: authedMutation.input(z.object({
@@ -64,7 +82,7 @@ export const dataRouter = createRouter({
     description: z.string().optional(),
     sourceType: z.enum(["file", "database", "api", "connection"]),
     sourceId: z.string().optional(),
-    schema: z.record(z.unknown()).optional(),
+    schema: z.record(z.string(), z.unknown()).optional(),
     rowCount: z.number().optional(),
     columnCount: z.number().optional(),
     tags: z.array(z.string()).optional(),
@@ -72,6 +90,13 @@ export const dataRouter = createRouter({
     workspaceId: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertWorkspaceAccess(ctx.auth.user!.id, input.organizationId, input.workspaceId);
+    if (input.sourceType === "connection" && input.sourceId) {
+      const connection = await getConnection(input.sourceId, ctx.auth.user!.id);
+      if (connection.organizationId !== input.organizationId || connection.workspaceId !== input.workspaceId) {
+        throw new TRPCError({ code: "BAD_REQUEST", message: "Connection is not in this workspace" });
+      }
+    }
     const id = createId();
     await db.insert(datasets).values({
       id, ...input, createdBy: ctx.auth.user!.id,
@@ -86,8 +111,9 @@ export const dataRouter = createRouter({
     tags: z.array(z.string()).optional(),
     isPublic: z.boolean().optional(),
     status: z.enum(["active", "archived", "processing", "error"]).optional(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getAuthorizedDataset(input.id, ctx.auth.user!.id);
     const { id, ...data } = input;
     await db.update(datasets).set(data).where(eq(datasets.id, id));
     return { ok: true };
@@ -95,17 +121,15 @@ export const dataRouter = createRouter({
 
   getDataset: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
-    const db = getDb();
-    const [ds] = await db.select().from(datasets).where(eq(datasets.id, input.id)).limit(1);
-    if (!ds) throw new Error("Dataset not found");
-    return ds;
+  })).query(async ({ input, ctx }) => {
+    return getAuthorizedDataset(input.id, ctx.auth.user!.id);
   }),
 
   deleteDataset: authedMutation.input(z.object({
     id: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getAuthorizedDataset(input.id, ctx.auth.user!.id);
     await db.update(datasets).set({ status: "archived" }).where(eq(datasets.id, input.id));
     return { ok: true };
   }),

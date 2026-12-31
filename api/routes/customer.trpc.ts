@@ -1,9 +1,25 @@
 import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { customers, salesOrders, salesOrderItems, products, inventoryBalances } from "@db/schema";
+import { customers, salesOrders, salesOrderItems, inventoryBalances, products, warehouses } from "@db/schema";
 import { eq, and, desc } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { TRPCError } from "@trpc/server";
+import { assertOrganizationMember, assertWorkspaceAccess } from "../services/tenant";
+
+async function getCustomer(id: string, userId: string) {
+  const [customer] = await getDb().select().from(customers).where(eq(customers.id, id)).limit(1);
+  if (!customer) throw new TRPCError({ code: "NOT_FOUND", message: "Customer not found" });
+  await assertOrganizationMember(userId, customer.organizationId);
+  return customer;
+}
+
+async function getSalesOrder(id: string, userId: string) {
+  const [order] = await getDb().select().from(salesOrders).where(eq(salesOrders.id, id)).limit(1);
+  if (!order) throw new TRPCError({ code: "NOT_FOUND", message: "Order not found" });
+  await assertOrganizationMember(userId, order.organizationId);
+  return order;
+}
 
 export const customerRouter = createRouter({
   list: authedQuery.input(z.object({
@@ -18,10 +34,9 @@ export const customerRouter = createRouter({
 
   get: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    const [customer] = await db.select().from(customers).where(eq(customers.id, input.id)).limit(1);
-    if (!customer) throw new Error("Customer not found");
+    const customer = await getCustomer(input.id, ctx.auth.user!.id);
     const orders = await db.select().from(salesOrders).where(eq(salesOrders.customerId, input.id)).orderBy(desc(salesOrders.createdAt));
     return { customer, orders };
   }),
@@ -40,7 +55,11 @@ export const customerRouter = createRouter({
   })).mutation(async ({ input }) => {
     const db = getDb();
     const id = createId();
-    await db.insert(customers).values({ id, ...input });
+    await db.insert(customers).values({
+      id,
+      ...input,
+      creditLimit: input.creditLimit === undefined ? undefined : String(input.creditLimit),
+    });
     return { id };
   }),
 
@@ -56,10 +75,14 @@ export const customerRouter = createRouter({
     creditLimit: z.number().optional(),
     segment: z.string().optional(),
     isActive: z.boolean().optional(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getCustomer(input.id, ctx.auth.user!.id);
     const { id, ...data } = input;
-    await db.update(customers).set(data).where(eq(customers.id, id));
+    await db.update(customers).set({
+      ...data,
+      creditLimit: data.creditLimit === undefined ? undefined : String(data.creditLimit),
+    }).where(eq(customers.id, id));
     return { ok: true };
   }),
 
@@ -78,10 +101,9 @@ export const customerRouter = createRouter({
 
   getSalesOrder: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    const [order] = await db.select().from(salesOrders).where(eq(salesOrders.id, input.id)).limit(1);
-    if (!order) throw new Error("Order not found");
+    const order = await getSalesOrder(input.id, ctx.auth.user!.id);
     const items = await db.select().from(salesOrderItems).where(eq(salesOrderItems.salesOrderId, input.id));
     const [customer] = await db.select().from(customers).where(eq(customers.id, order.customerId)).limit(1);
     return { order, items, customer };
@@ -103,6 +125,19 @@ export const customerRouter = createRouter({
     workspaceId: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertWorkspaceAccess(ctx.auth.user!.id, input.organizationId, input.workspaceId);
+    const customer = await getCustomer(input.customerId, ctx.auth.user!.id);
+    if (customer.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "BAD_REQUEST", message: "Customer is not in this organization" });
+    }
+    for (const item of input.items) {
+      const [product] = await db.select({ id: products.id }).from(products).where(and(
+        eq(products.id, item.productId),
+        eq(products.organizationId, input.organizationId),
+        eq(products.workspaceId, input.workspaceId),
+      )).limit(1);
+      if (!product) throw new TRPCError({ code: "BAD_REQUEST", message: "A product is not in this workspace" });
+    }
     const id = createId();
     let subtotal = 0;
     const lineItems = input.items.map(item => {
@@ -136,8 +171,9 @@ export const customerRouter = createRouter({
   updateSalesStatus: authedMutation.input(z.object({
     id: z.string(),
     status: z.enum(["draft", "pending", "confirmed", "processing", "shipped", "delivered", "invoiced", "paid", "cancelled", "returned"]),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getSalesOrder(input.id, ctx.auth.user!.id);
     await db.update(salesOrders).set({ status: input.status }).where(eq(salesOrders.id, input.id));
     return { ok: true };
   }),
@@ -151,13 +187,18 @@ export const customerRouter = createRouter({
     })),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
-    const [order] = await db.select().from(salesOrders).where(eq(salesOrders.id, input.id)).limit(1);
-    if (!order) throw new Error("Order not found");
+    const order = await getSalesOrder(input.id, ctx.auth.user!.id);
+    const [warehouse] = await db.select({ id: warehouses.id }).from(warehouses).where(and(
+      eq(warehouses.id, input.warehouseId), eq(warehouses.organizationId, order.organizationId),
+    )).limit(1);
+    if (!warehouse) throw new TRPCError({ code: "BAD_REQUEST", message: "Warehouse is not in this organization" });
 
     await db.transaction(async (tx) => {
       for (const fulfilled of input.items) {
         const [item] = await tx.select().from(salesOrderItems).where(eq(salesOrderItems.id, fulfilled.itemId)).limit(1);
-        if (!item) continue;
+        if (!item || item.salesOrderId !== order.id) {
+          throw new TRPCError({ code: "BAD_REQUEST", message: "A fulfillment item is not in this order" });
+        }
 
         const newFulfilled = Number(item.fulfilledQty) + fulfilled.fulfilledQty;
         await tx.update(salesOrderItems).set({ fulfilledQty: String(newFulfilled) }).where(eq(salesOrderItems.id, fulfilled.itemId));

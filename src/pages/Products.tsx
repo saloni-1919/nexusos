@@ -1,26 +1,28 @@
 import { useState } from "react";
-import { trpc } from "@/providers/trpc";
+import { trpc, type RouterOutputs } from "@/providers/trpc";
+
+type Product = RouterOutputs["product"]["list"][number];
+type StockMovementType = "in" | "out" | "adjustment";
 import { useAuth } from "@/providers/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Package, Warehouse, ArrowUpDown, Archive } from "lucide-react";
+import { Search, Plus, Warehouse, ArrowUpDown, Archive } from "lucide-react";
 
 export default function Products() {
-  const { organizationId } = useAuth();
+  const { organizationId, workspaceId } = useAuth();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState("products");
   const [createOpen, setCreateOpen] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [warehouseOpen, setWarehouseOpen] = useState(false);
   const [adjustOpen, setAdjustOpen] = useState(false);
-  const [selectedProduct, setSelectedProduct] = useState<any>(null);
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
 
   const utils = trpc.useUtils();
   const { data: products, isLoading } = trpc.product.list.useQuery(
@@ -45,16 +47,16 @@ export default function Products() {
   const [newProduct, setNewProduct] = useState({ sku: "", name: "", description: "", categoryId: "", unitCost: 0, unitPrice: 0, unitOfMeasure: "piece" });
   const [newCategory, setNewCategory] = useState({ name: "", description: "" });
   const [newWarehouse, setNewWarehouse] = useState({ name: "", code: "", address: "", city: "", country: "" });
-  const [adjustData, setAdjustData] = useState({ productId: "", warehouseId: "", quantity: 0, type: "in" as const, notes: "" });
+  const [adjustData, setAdjustData] = useState<{ productId: string; warehouseId: string; quantity: number; type: StockMovementType; notes: string }>({ productId: "", warehouseId: "", quantity: 0, type: "in", notes: "" });
 
   if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
   if (isLoading) return <div className="py-12 text-center">Loading products...</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold">Inventory Management</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Dialog open={warehouseOpen} onOpenChange={setWarehouseOpen}>
             <DialogTrigger asChild><Button variant="outline" size="sm"><Warehouse className="w-4 h-4 mr-1" /> Warehouse</Button></DialogTrigger>
             <DialogContent>
@@ -98,7 +100,14 @@ export default function Products() {
                   <Input type="number" placeholder="Unit Cost" value={newProduct.unitCost} onChange={e => setNewProduct(p => ({ ...p, unitCost: parseFloat(e.target.value) || 0 }))} />
                   <Input type="number" placeholder="Unit Price" value={newProduct.unitPrice} onChange={e => setNewProduct(p => ({ ...p, unitPrice: parseFloat(e.target.value) || 0 }))} />
                 </div>
-                <Button onClick={() => createProduct.mutate({ ...newProduct, organizationId, workspaceId: organizationId })} className="w-full">Create Product</Button>
+                {!workspaceId && <p className="text-sm text-slate-500">Select a workspace before creating a product.</p>}
+                <Button
+                  onClick={() => { if (workspaceId) createProduct.mutate({ ...newProduct, organizationId, workspaceId }); }}
+                  disabled={!workspaceId || createProduct.isPending}
+                  className="w-full"
+                >
+                  {createProduct.isPending ? "Creating..." : "Create Product"}
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -147,7 +156,7 @@ export default function Products() {
                           <Button size="sm" variant="outline" onClick={() => { setSelectedProduct(p); setAdjustData({ ...adjustData, productId: p.id }); setAdjustOpen(true); }}>
                             <ArrowUpDown className="w-3 h-3 mr-1" /> Stock
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => archiveProduct.mutate({ id: p.id })}>
+                          <Button size="sm" variant="ghost" aria-label={`Archive ${p.name}`} onClick={() => archiveProduct.mutate({ id: p.id })}>
                             <Archive className="w-3 h-3" />
                           </Button>
                         </div>
@@ -211,7 +220,7 @@ export default function Products() {
               <SelectTrigger><SelectValue placeholder="Select warehouse" /></SelectTrigger>
               <SelectContent>{warehousesList?.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent>
             </Select>
-            <Select value={adjustData.type} onValueChange={v => setAdjustData(d => ({ ...d, type: v as any }))}>
+            <Select value={adjustData.type} onValueChange={v => setAdjustData(d => ({ ...d, type: v as StockMovementType }))}>
               <SelectTrigger><SelectValue placeholder="Movement type" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="in">Stock In</SelectItem>

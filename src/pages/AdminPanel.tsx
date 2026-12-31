@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useAuth } from "@/providers/auth";
+import SystemMonitor from "@/components/admin/SystemMonitor";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -9,9 +10,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
-  Shield, Users, Building2, Activity, AlertTriangle, CheckCircle, Clock,
+  Shield, Users, Building2, Activity, CheckCircle,
   Search, RefreshCw, BarChart3, Brain, Database, Server, TrendingUp,
-  Lock, Eye, Ban, ChevronLeft, ChevronRight,
+  Eye, Ban, type LucideIcon,
 } from "lucide-react";
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
@@ -46,7 +47,7 @@ export default function AdminPanel() {
   const [auditLogs, setAuditLogs] = useState<AuditItem[]>([]);
   const [loading, setLoading] = useState<Record<string, boolean>>({});
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
+  const [page] = useState(1);
 
   const fetchOverview = async () => {
     setLoading(l => ({ ...l, overview: true }));
@@ -137,13 +138,15 @@ export default function AdminPanel() {
     fetchOrgs();
   };
 
-  // Auto-fetch on tab change
-  useState(() => {
-    fetchOverview();
-    fetchUsers();
-    fetchOrgs();
-    fetchAudit();
-  });
+  // Initial data load; individual tabs also provide explicit refresh actions.
+  useEffect(() => {
+    const timeout = window.setTimeout(() => {
+      void Promise.all([fetchOverview(), fetchUsers(), fetchOrgs(), fetchAudit()]);
+    }, 0);
+    return () => window.clearTimeout(timeout);
+    // The initial load intentionally runs once; filters are refreshed by their controls.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="space-y-6">
@@ -157,7 +160,7 @@ export default function AdminPanel() {
         </div>
         <div className="flex items-center gap-2">
           <span className="text-sm text-slate-500">Logged in as</span>
-          <Badge variant="outline" className="font-mono text-xs">{user?.email}</Badge>
+          <Badge variant="outline" className="font-mono text-xs dark:text-slate-900">{user?.email}</Badge>
         </div>
       </div>
 
@@ -193,18 +196,18 @@ export default function AdminPanel() {
                 <Button variant="ghost" size="sm" onClick={() => setActiveTab("users")}>View All</Button>
               </CardHeader>
               <CardContent className="space-y-3">
-                {loading.overview ? <p className="text-sm text-slate-400">Loading...</p> : (
+                {loading.overview ? <p className="text-sm text-slate-500 dark:text-slate-400">Loading...</p> : (
                   <div className="space-y-2">
                     {users.slice(0, 5).map(u => (
                       <div key={u.id} className="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50">
                         <div>
                           <p className="text-sm font-medium">{u.name || u.email}</p>
-                          <p className="text-xs text-slate-400">{u.email}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
                         </div>
                         <Badge variant={u.status === "active" ? "default" : "destructive"} className="text-xs">{u.status}</Badge>
                       </div>
                     ))}
-                    {users.length === 0 && <p className="text-sm text-slate-400">No users yet</p>}
+                    {users.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No users yet</p>}
                   </div>
                 )}
               </CardContent>
@@ -218,7 +221,7 @@ export default function AdminPanel() {
                 </div>
                 <Button variant="ghost" size="sm" onClick={() => setActiveTab("audit")}>View All</Button>
               </CardHeader>
-              <CardContent className="space-y-2 max-h-64 overflow-y-auto">
+              <CardContent className="space-y-2 max-h-64 overflow-y-auto" tabIndex={0} role="region" aria-label="Recent audit events">
                 {auditLogs.slice(0, 8).map(log => (
                   <div key={log.id} className="flex items-start gap-3 text-sm p-2 rounded-lg hover:bg-slate-50">
                     <Badge variant={log.outcome === "success" ? "default" : log.outcome === "denied" ? "destructive" : "secondary"} className="shrink-0 text-xs">
@@ -226,11 +229,11 @@ export default function AdminPanel() {
                     </Badge>
                     <div className="flex-1 min-w-0">
                       <p className="font-medium">{log.action}</p>
-                      <p className="text-xs text-slate-400">{log.resourceType} · {log.ipAddress || "N/A"}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400">{log.resourceType} · {log.ipAddress || "N/A"}</p>
                     </div>
                   </div>
                 ))}
-                {auditLogs.length === 0 && <p className="text-sm text-slate-400">No audit events yet</p>}
+                {auditLogs.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No audit events yet</p>}
               </CardContent>
             </Card>
           </div>
@@ -240,7 +243,7 @@ export default function AdminPanel() {
         <TabsContent value="users" className="space-y-4">
           <div className="flex items-center gap-4">
             <div className="relative flex-1 max-w-sm">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 dark:text-slate-400" />
               <Input
                 placeholder="Search users..."
                 value={search}
@@ -273,7 +276,7 @@ export default function AdminPanel() {
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm">{u.name || "—"}</p>
-                          <p className="text-xs text-slate-400">{u.email}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">{u.email}</p>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -284,13 +287,13 @@ export default function AdminPanel() {
                       <TableCell>
                         {u.mfaEnabled ? <CheckCircle className="w-4 h-4 text-emerald-500" /> : <span className="text-slate-300">—</span>}
                       </TableCell>
-                      <TableCell className="text-sm text-slate-500">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : "Never"}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{new Date(u.createdAt).toLocaleDateString()}</TableCell>
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : "Never"}</TableCell>
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400">{new Date(u.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Dialog>
                             <DialogTrigger asChild>
-                              <Button size="sm" variant="ghost"><Eye className="w-3 h-3" /></Button>
+                              <Button size="sm" variant="ghost" aria-label={`View details for ${u.email}`}><Eye className="w-3 h-3" /></Button>
                             </DialogTrigger>
                             <DialogContent>
                               <DialogHeader><DialogTitle>User Details</DialogTitle></DialogHeader>
@@ -320,7 +323,7 @@ export default function AdminPanel() {
                 </TableBody>
               </Table>
               {users.length === 0 && !loading.users && (
-                <p className="text-center text-sm text-slate-400 py-8">No users found</p>
+                <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No users found</p>
               )}
             </CardContent>
           </Card>
@@ -353,7 +356,7 @@ export default function AdminPanel() {
                       <TableCell>
                         <div>
                           <p className="font-medium text-sm">{o.name}</p>
-                          <p className="text-xs text-slate-400 font-mono">{o.slug}</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 font-mono">{o.slug}</p>
                         </div>
                       </TableCell>
                       <TableCell>
@@ -364,14 +367,14 @@ export default function AdminPanel() {
                           {o.status}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-sm text-slate-500">
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400">
                         {o.maxUsers} users · {o.maxWorkspaces} workspaces
                       </TableCell>
-                      <TableCell className="text-sm text-slate-500">{new Date(o.createdAt).toLocaleDateString()}</TableCell>
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400">{new Date(o.createdAt).toLocaleDateString()}</TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
                           <Select value={o.plan} onValueChange={v => updateOrgPlan(o.id, v)}>
-                            <SelectTrigger className="w-32 h-8 text-xs">
+                            <SelectTrigger className="w-32 h-8 text-xs" aria-label={`Plan for ${o.name}`}>
                               <SelectValue />
                             </SelectTrigger>
                             <SelectContent>
@@ -382,11 +385,11 @@ export default function AdminPanel() {
                             </SelectContent>
                           </Select>
                           {o.status === "active" ? (
-                            <Button size="sm" variant="outline" onClick={() => updateOrgStatus(o.id, "suspended")}>
+                            <Button size="sm" variant="outline" aria-label={`Suspend ${o.name}`} onClick={() => updateOrgStatus(o.id, "suspended")}>
                               <Ban className="w-3 h-3" />
                             </Button>
                           ) : (
-                            <Button size="sm" variant="outline" onClick={() => updateOrgStatus(o.id, "active")}>
+                            <Button size="sm" variant="outline" aria-label={`Activate ${o.name}`} onClick={() => updateOrgStatus(o.id, "active")}>
                               <CheckCircle className="w-3 h-3" />
                             </Button>
                           )}
@@ -397,7 +400,7 @@ export default function AdminPanel() {
                 </TableBody>
               </Table>
               {orgs.length === 0 && !loading.orgs && (
-                <p className="text-center text-sm text-slate-400 py-8">No organizations found</p>
+                <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No organizations found</p>
               )}
             </CardContent>
           </Card>
@@ -432,90 +435,27 @@ export default function AdminPanel() {
                           {log.outcome}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-sm text-slate-500 font-mono">{log.ipAddress || "—"}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{new Date(log.createdAt).toLocaleString()}</TableCell>
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400 font-mono">{log.ipAddress || "—"}</TableCell>
+                      <TableCell className="text-sm text-slate-500 dark:text-slate-400">{new Date(log.createdAt).toLocaleString()}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
               {auditLogs.length === 0 && !loading.audit && (
-                <p className="text-center text-sm text-slate-400 py-8">No audit logs found</p>
+                <p className="text-center text-sm text-slate-500 dark:text-slate-400 py-8">No audit logs found</p>
               )}
             </CardContent>
           </Card>
         </TabsContent>
 
         {/* SYSTEM TAB */}
-        <TabsContent value="system" className="space-y-6">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Server className="w-4 h-4" /> Server Status
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-sm">API Server: Operational</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-sm">Database: Connected</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-2 h-2 rounded-full bg-emerald-500" />
-                  <span className="text-sm">tRPC: Active</span>
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Database className="w-4 h-4" /> Database
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <p className="text-sm"><span className="text-slate-500">Engine:</span> MySQL</p>
-                <p className="text-sm"><span className="text-slate-500">ORM:</span> Drizzle</p>
-                <p className="text-sm"><span className="text-slate-500">Tables:</span> 35+</p>
-                <p className="text-sm"><span className="text-slate-500">Migrations:</span> Managed</p>
-              </CardContent>
-            </Card>
-
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base flex items-center gap-2">
-                  <Lock className="w-4 h-4" /> Security
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2">
-                <p className="text-sm"><span className="text-slate-500">Auth:</span> PBKDF2 + Sessions</p>
-                <p className="text-sm"><span className="text-slate-500">RBAC:</span> 12 System Roles</p>
-                <p className="text-sm"><span className="text-slate-500">Audit:</span> Full Logging</p>
-                <p className="text-sm"><span className="text-slate-500">Tenant:</span> Isolated</p>
-              </CardContent>
-            </Card>
-          </div>
-
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base">Environment</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-2 text-sm">
-              <p><span className="text-slate-500">Node Env:</span> {import.meta.env.MODE || "development"}</p>
-              <p><span className="text-slate-500">API Base:</span> {API_BASE || "/"}</p>
-              <p><span className="text-slate-500">Build Time:</span> {new Date().toISOString()}</p>
-            </CardContent>
-          </Card>
-        </TabsContent>
+        <TabsContent value="system"><SystemMonitor /></TabsContent>
       </Tabs>
     </div>
   );
 }
 
-function StatCard({ title, value, icon: Icon, color, bg }: any) {
+function StatCard({ title, value, icon: Icon, color, bg }: { title: string; value: string | number; icon: LucideIcon; color: string; bg: string }) {
   return (
     <Card>
       <CardContent className="pt-6">
@@ -525,7 +465,7 @@ function StatCard({ title, value, icon: Icon, color, bg }: any) {
           </div>
           <div>
             <p className="text-2xl font-bold">{value}</p>
-            <p className="text-xs text-slate-500">{title}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{title}</p>
           </div>
         </div>
       </CardContent>

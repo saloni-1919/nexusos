@@ -1,29 +1,51 @@
 # NexusOS Known Issues
 
-## Critical
-1. **CSRF Protection Missing** — No CSRF tokens implemented yet
-2. **Rate Limiting Missing** — No API rate limiting
-3. **Email Verification Not Functional** — Tokens generated but no email service
-4. **Password Reset Not Functional** — Tokens generated but no email service
-5. **MFA Not Functional** — Schema exists but no TOTP implementation
+Last reviewed: 2026-12-31
 
-## High
-6. **Demo Password Hash** — Pre-computed hash in seed; production must use real hashing
-7. **No HTTPS Enforcement** — CORS allows HTTP origins
-8. **Missing Row-Level Security** — Tenant isolation relies on query filters, not DB RLS
-9. **No Input Sanitization** — Beyond Zod validation, no XSS sanitization on user input
-10. **File Upload Security** — No file type verification or size limits
+## External Blockers
 
-## Medium
-11. **Frontend Bundle Size** — 1.3MB JS bundle (chunk size warning)
-12. **No Redis** — Sessions stored in DB only, no distributed cache
-13. **No Background Jobs** — Workflow executions are synchronous
-14. **Missing API Versioning** — REST routes not versioned
-15. **No OpenAPI Docs** — REST API undocumented
+1. **SendGrid not configured** — No authorized API key or verified sender is available. Invitation creation and delivery logging exist, but actual provider acceptance and recipient delivery are unverified and must remain `not_configured` until tested.
+2. **Production-like infrastructure unavailable** — HTTPS behavior, managed database pooling, multi-instance SSE, backup recovery, failover, and production-scale performance have not been validated.
+3. **Production data acceptance is separate** — Local migration and disposable-data tests pass, but no claim is made about an actual production database, existing-data preservation, or restore readiness.
 
-## Low
-16. **Mobile Sidebar** — Could use swipe gestures
-17. **Command Palette** — Not fully functional (just navigation)
-18. **Notification System** — UI exists but no real-time updates
-19. **Dark Mode** — Toggle exists but not fully themed
-20. **Accessibility** — Not audited for WCAG compliance
+## High Priority
+
+4. **CSRF defenses are incomplete** — SameSite session cookies and origin controls help, but state-changing cookie-authenticated routes do not have a comprehensive CSRF-token strategy.
+5. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
+6. **Workflow execution is simulated** — Persisted execution records represent simulations; no external actions are performed. Schedules, retries, durable jobs, and real connectors remain unimplemented.
+7. **Account security features are incomplete** — MFA, email verification, and password reset are not production-complete. SendGrid-dependent flows remain blocked until configured and tested.
+8. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
+
+## Verification Boundaries
+
+9. **Local load results are not capacity certification** — The paced production smoke returned only successful responses below the rate limit. Sustained concurrency, long soak, managed pool behavior, and failover remain untested.
+10. **Browser coverage is broad but not exhaustive** — All 72 sampled authenticated states pass. Unusual record lengths, every validation error, every dialog on every route, assistive-technology testing, and all browser engines still require additional coverage.
+11. **Large-data behavior remains open** — ETL joins/unions and real execution pass on operational fixtures, but very large datasets, memory ceilings, and long-running jobs have not been measured.
+12. **External AI acceptance was not exercised in the browser pass** — Conversation persistence and tenant isolation pass; provider latency, quota exhaustion, and response quality require separately authorized tests.
+
+## Medium Priority
+
+13. **Chart and landing chunks remain substantial** — Route splitting reduced the entry bundle to about 432 kB, but the landing, Recharts, BI, and ETL chunks warrant further optimization where usage data justifies it.
+14. **Recharts 2 is deprecated upstream** — The current version builds and audits cleanly, but Recharts 3 migration should be planned and regression-tested.
+15. **File-ingestion hardening needs live review** — Browser spreadsheet parsing is lazy-loaded and `.xls` support is explicitly excluded, but upload limits, malicious-workbook cases, and very large-file behavior still need explicit tests.
+16. **Background jobs and durable scheduling are absent** — Current workflow execution is synchronous and unsuitable for durable production automation.
+17. **Backup and disaster recovery are not automated** — Restore procedures and recovery objectives have not been tested.
+
+## Delivery Constraints
+
+18. **No Git metadata is present** — No commit or push was made. Credentials must remain excluded if version control is initialized later; force-pushing is not authorized.
+19. **No publish has occurred** — Local verification does not mean the application is publicly deployed or published.
+
+## Resolved in This Continuation
+
+- Established a disposable MariaDB test environment, applied a reviewed 59-table migration, and seeded non-production fixtures.
+- Enabled all previously skipped API integration tests; combined suite is now 36 passed and 0 skipped.
+- Completed live registration/login/logout/session and adversarial two-tenant acceptance.
+- Repaired central organization-input authorization and direct-ID tenant checks across business routers.
+- Fixed misleading foreign-notification success and unverified connector-success behavior.
+- Fixed five frontend forms that submitted organization IDs as workspace IDs.
+- Completed real-data browser flows for ERP, finance, BI, ETL, HR, workflows, notifications, AI conversations, connections, datasets, and authorized administration.
+- Completed 52 user-route and 20 authorized-admin accessibility/responsive states with zero axe violations.
+- Fixed clipped mobile actions, keyboard-inaccessible scroll regions, unnamed controls, and light/dark contrast failures.
+- Verified the standalone production bundle without `node_modules`, including all 36 tests and a credential scan.
+- Replaced misleading burst-throughput observations with a paced production smoke below the rate limit.

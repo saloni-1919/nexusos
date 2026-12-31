@@ -1,11 +1,11 @@
 import { Hono } from "hono";
-import { and, asc, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, lt } from "drizzle-orm";
 import { getDb } from "../queries/connection";
 import {
-  workspaces,
-  suppliers,
-  products,
-  purchaseOrders,
+  demoWorkspaces as workspaces,
+  demoSuppliers as suppliers,
+  demoProducts as products,
+  demoOrders as purchaseOrders,
   events,
   dismissedAlerts,
   pilotRequests,

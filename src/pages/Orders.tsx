@@ -1,7 +1,11 @@
 import { useState } from "react";
-import { trpc } from "@/providers/trpc";
+import { trpc, type RouterOutputs } from "@/providers/trpc";
+
+type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
+type PurchaseOrderItem = { productId: string; quantity: number; unitPrice: number };
+type PurchaseOrder = RouterOutputs["order"]["list"][number];
 import { useAuth } from "@/providers/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -9,19 +13,19 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Plus, ClipboardList, CheckCircle, Truck, Package } from "lucide-react";
+import { Plus, Truck } from "lucide-react";
 
-const STATUS_COLORS: Record<string, string> = {
+const STATUS_COLORS: Record<string, BadgeVariant> = {
   draft: "secondary", pending: "outline", approved: "default", sent: "default",
   partial: "secondary", received: "default", cancelled: "destructive", rejected: "destructive",
 };
 
 export default function Orders() {
-  const { organizationId } = useAuth();
+  const { organizationId, workspaceId } = useAuth();
   const [activeTab, setActiveTab] = useState("orders");
   const [createOpen, setCreateOpen] = useState(false);
   const [receiveOpen, setReceiveOpen] = useState(false);
-  const [selectedOrder, setSelectedOrder] = useState<any>(null);
+  const [selectedOrder, setSelectedOrder] = useState<PurchaseOrder | null>(null);
 
   const utils = trpc.useUtils();
   const { data: orders } = trpc.order.list.useQuery(
@@ -49,14 +53,14 @@ export default function Orders() {
   const updateStatus = trpc.order.updateStatus.useMutation({ onSuccess: () => utils.order.list.invalidate() });
   const receiveOrder = trpc.order.receive.useMutation({ onSuccess: () => { utils.order.list.invalidate(); setReceiveOpen(false); } });
 
-  const [newOrder, setNewOrder] = useState({ poNumber: "", supplierId: "", items: [] as any[], notes: "", currency: "USD" });
-  const [receiveData, setReceiveData] = useState({ warehouseId: "", items: [] as any[] });
+  const [newOrder, setNewOrder] = useState<{ poNumber: string; supplierId: string; items: PurchaseOrderItem[]; notes: string; currency: string }>({ poNumber: "", supplierId: "", items: [], notes: "", currency: "USD" });
+  const [receiveData, setReceiveData] = useState({ warehouseId: "" });
 
   if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold">Procurement</h2>
         <Dialog open={createOpen} onOpenChange={setCreateOpen}>
           <DialogTrigger asChild><Button size="sm"><Plus className="w-4 h-4 mr-1" /> Purchase Order</Button></DialogTrigger>
@@ -98,7 +102,14 @@ export default function Orders() {
                 </Button>
               </div>
               <Input placeholder="Notes" value={newOrder.notes} onChange={e => setNewOrder(o => ({ ...o, notes: e.target.value }))} />
-              <Button onClick={() => createOrder.mutate({ ...newOrder, organizationId, workspaceId: organizationId })} className="w-full">Create PO</Button>
+              {!workspaceId && <p className="text-sm text-slate-500">Select a workspace before creating a purchase order.</p>}
+              <Button
+                onClick={() => { if (workspaceId) createOrder.mutate({ ...newOrder, organizationId, workspaceId }); }}
+                disabled={!workspaceId || createOrder.isPending}
+                className="w-full"
+              >
+                {createOrder.isPending ? "Creating..." : "Create PO"}
+              </Button>
             </div>
           </DialogContent>
         </Dialog>
@@ -130,7 +141,7 @@ export default function Orders() {
                       <TableCell>{suppliers?.find(s => s.id === o.supplierId)?.name || o.supplierId}</TableCell>
                       <TableCell className="text-right">${o.total} {o.currency}</TableCell>
                       <TableCell>
-                        <Badge variant={STATUS_COLORS[o.status] as any || "outline"} className="capitalize text-xs">{o.status}</Badge>
+                        <Badge variant={STATUS_COLORS[o.status] || "outline"} className="capitalize text-xs">{o.status}</Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex justify-end gap-2">
@@ -188,7 +199,13 @@ export default function Orders() {
               <SelectTrigger><SelectValue placeholder="Receiving warehouse" /></SelectTrigger>
               <SelectContent>{warehouses?.map(w => <SelectItem key={w.id} value={w.id}>{w.name}</SelectItem>)}</SelectContent>
             </Select>
-            <Button onClick={() => receiveOrder.mutate({ id: selectedOrder?.id, warehouseId: receiveData.warehouseId, items: [] })} className="w-full">Confirm Receipt</Button>
+            <Button
+              onClick={() => {
+                if (selectedOrder) receiveOrder.mutate({ id: selectedOrder.id, warehouseId: receiveData.warehouseId, items: [] });
+              }}
+              disabled={!selectedOrder || !receiveData.warehouseId}
+              className="w-full"
+            >Confirm Receipt</Button>
           </div>
         </DialogContent>
       </Dialog>

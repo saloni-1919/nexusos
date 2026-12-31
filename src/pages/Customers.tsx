@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/providers/auth";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -9,20 +9,22 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Plus, Users, ShoppingCart, Archive } from "lucide-react";
+import { Plus, Users, ShoppingCart } from "lucide-react";
 
-const SO_STATUS_COLORS: Record<string, string> = {
+type BadgeVariant = "default" | "secondary" | "destructive" | "outline";
+type SalesOrderItem = { productId: string; quantity: number; unitPrice: number; discount: number };
+
+const SO_STATUS_COLORS: Record<string, BadgeVariant> = {
   draft: "secondary", pending: "outline", confirmed: "default", processing: "default",
   shipped: "default", delivered: "default", invoiced: "secondary", paid: "default",
   cancelled: "destructive", returned: "destructive",
 };
 
 export default function Customers() {
-  const { organizationId } = useAuth();
+  const { organizationId, workspaceId } = useAuth();
   const [activeTab, setActiveTab] = useState("customers");
   const [createOpen, setCreateOpen] = useState(false);
   const [soOpen, setSoOpen] = useState(false);
-  const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
 
   const utils = trpc.useUtils();
   const { data: customers } = trpc.customer.list.useQuery(
@@ -42,15 +44,15 @@ export default function Customers() {
   const createSO = trpc.customer.createSalesOrder.useMutation({ onSuccess: () => { utils.customer.salesOrders.invalidate(); setSoOpen(false); } });
 
   const [newCustomer, setNewCustomer] = useState({ name: "", email: "", phone: "", address: "", city: "", country: "", segment: "" });
-  const [newSO, setNewSO] = useState({ soNumber: "", customerId: "", items: [] as any[], currency: "USD" });
+  const [newSO, setNewSO] = useState<{ soNumber: string; customerId: string; items: SalesOrderItem[]; currency: string }>({ soNumber: "", customerId: "", items: [], currency: "USD" });
 
   if (!organizationId) return <div className="py-12 text-center text-slate-500">Select an organization first</div>;
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-2xl font-bold">Sales & CRM</h2>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Dialog open={soOpen} onOpenChange={setSoOpen}>
             <DialogTrigger asChild><Button variant="outline" size="sm"><ShoppingCart className="w-4 h-4 mr-1" /> Sales Order</Button></DialogTrigger>
             <DialogContent className="max-w-xl">
@@ -76,7 +78,14 @@ export default function Customers() {
                 <Button variant="outline" size="sm" onClick={() => setNewSO(o => ({ ...o, items: [...o.items, { productId: "", quantity: 1, unitPrice: 0, discount: 0 }] }))}>
                   <Plus className="w-3 h-3 mr-1" /> Add Item
                 </Button>
-                <Button onClick={() => createSO.mutate({ ...newSO, organizationId, workspaceId: organizationId })} className="w-full">Create SO</Button>
+                {!workspaceId && <p className="text-sm text-slate-500">Select a workspace before creating a sales order.</p>}
+                <Button
+                  onClick={() => { if (workspaceId) createSO.mutate({ ...newSO, organizationId, workspaceId }); }}
+                  disabled={!workspaceId || createSO.isPending}
+                  className="w-full"
+                >
+                  {createSO.isPending ? "Creating..." : "Create SO"}
+                </Button>
               </div>
             </DialogContent>
           </Dialog>
@@ -127,7 +136,7 @@ export default function Customers() {
                       <TableCell><Badge variant="outline" className="text-xs capitalize">{c.segment}</Badge></TableCell>
                       <TableCell><Badge variant={c.isActive ? "default" : "secondary"} className="text-xs">{c.isActive ? "Active" : "Inactive"}</Badge></TableCell>
                       <TableCell className="text-right">
-                        <Button size="sm" variant="ghost" onClick={() => { setSelectedCustomer(c); }}><Users className="w-3 h-3" /></Button>
+                        <Button size="sm" variant="ghost" aria-label={`View orders for ${c.name}`} onClick={() => setActiveTab("orders")}><Users className="w-3 h-3" /></Button>
                       </TableCell>
                     </TableRow>
                   ))}
@@ -151,7 +160,7 @@ export default function Customers() {
                       <TableCell className="font-mono text-xs">{o.soNumber}</TableCell>
                       <TableCell>{customers?.find(c => c.id === o.customerId)?.name || o.customerId}</TableCell>
                       <TableCell className="text-right">${o.total} {o.currency}</TableCell>
-                      <TableCell><Badge variant={SO_STATUS_COLORS[o.status] as any || "outline"} className="capitalize text-xs">{o.status}</Badge></TableCell>
+                      <TableCell><Badge variant={SO_STATUS_COLORS[o.status] || "outline"} className="capitalize text-xs">{o.status}</Badge></TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

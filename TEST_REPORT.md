@@ -1,32 +1,141 @@
 # NexusOS Test Report
 
-## Build Tests
-- [x] Frontend build: PASS (Vite, 10.94s)
-- [x] Backend build: PASS (esbuild, no errors)
-- [x] TypeScript check: PENDING (needs tsc --noEmit run)
+Verification timestamp: 2026-12-31 10:30 +0800
 
-## Authentication Tests
-- [ ] Registration: NOT TESTED
-- [ ] Login: NOT TESTED
-- [ ] Logout: NOT TESTED
-- [ ] Session validation: NOT TESTED
-- [ ] Password hashing: VERIFIED (PBKDF2 with 100k iterations)
-- [ ] Token generation: VERIFIED (48-byte random)
+## Release-Candidate Checks
 
-## API Tests
-- [ ] REST health check: NOT TESTED
-- [ ] tRPC ping: NOT TESTED
-- [ ] Admin endpoints: NOT TESTED
-- [ ] Tenant isolation: NOT TESTED
+| Check | Result | Evidence / scope |
+| --- | --- | --- |
+| TypeScript | PASS | `npm run check` passed for frontend and server projects. |
+| ESLint | PASS | `npm run lint` completed with zero findings. |
+| Combined automated tests | PASS | **36 passed, 0 skipped** across six files, with live integration enabled. |
+| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration applied and seed completed. No production data used. |
+| Production build | PASS | Vite frontend and bundled esbuild server completed successfully. |
+| Standalone deploy artifact | PASS | Copied `dist/` and `package.json` without `node_modules`; server started and all 36 tests passed against it. |
+| Dependency security audit | PASS | `npm audit --audit-level=low`: zero vulnerabilities. |
+| Production credential scan | PASS | No configured secret values, `.env` files, private keys, or credential-bearing files found in the bundle. |
+| Authenticated browser matrix | PASS | **72/72 states** with zero axe violations, overflow, clipped controls, console errors, page errors, or failed requests. |
+| Local paced production smoke | PASS (limited scope) | 45/45 HTTP 200 responses in each of three scenarios, no network errors. Not production-scale certification. |
 
-## Integration Tests
-- [ ] Database connection: NOT TESTED
-- [ ] Seed script: NOT TESTED
-- [ ] Frontend-backend communication: NOT TESTED
+## Automated Tests — 36 Passed
 
-## Security Tests
-- [ ] SQL injection prevention: VERIFIED (Drizzle ORM parameterized)
-- [ ] XSS protection: PARTIAL (React auto-escapes)
-- [ ] CSRF protection: NOT IMPLEMENTED
-- [ ] Rate limiting: NOT IMPLEMENTED
-- [ ] Secret scrubbing: VERIFIED (logger scrub.ts)
+### Unit and regression — 9 passed
+
+- BI helpers: 3 tests for aggregation, immutable filtering, and CSV handling.
+- Transformation engine: 4 tests for ordered transformations, joins, unions, selection, cycle rejection, and malformed joins.
+- Authentication routes: 2 tests for signed-out session probes and unauthenticated organization switching.
+
+### Existing live API integration — 7 passed
+
+The seven tests that were previously skipped now run against the disposable database and running API. All passed with `RUN_API_INTEGRATION=true`.
+
+### Live authentication and session integration — 11 passed
+
+- Duplicate registration returns 409; invalid password returns 401.
+- Cookie and bearer session restoration.
+- Invalid and expired bearer sessions.
+- Untrusted organization/workspace headers.
+- Foreign organization and workspace switching.
+- Valid workspace switching.
+- Logout revocation and tenant session independence.
+
+### Live two-tenant business integration — 9 passed
+
+Two isolated organizations and disposable users exercised authorized creation/read behavior and foreign-tenant denial across:
+
+- Central organization input guards.
+- BI dashboards and ETL pipelines.
+- HR, workflows, notifications, invitations, and AI conversations.
+- Products, suppliers, customers, sales orders, and purchase orders.
+- Accounts and balanced journals.
+- Connections and datasets.
+
+Foreign access is accepted only when denied with 403 or 404; successful cross-tenant responses fail the suite.
+
+## Authenticated Browser Acceptance
+
+Axe tags: WCAG 2 A/AA and WCAG 2.1 A/AA. Tests used the real API and disposable database, not API mocks.
+
+### Real-data interaction flows
+
+The following passed through the visible UI:
+
+1. Registration, automatic login, organization/workspace initialization.
+2. Supplier creation.
+3. Product creation.
+4. Customer creation.
+5. Sales-order creation, including an order with a product line.
+6. Purchase-order creation, including an order with a product line.
+7. Data connection and dataset creation.
+8. Two finance accounts and a balanced two-line journal entry.
+9. BI dashboard creation, live widget addition, and save.
+10. ETL pipeline creation, real-data preview, save, and recorded execution.
+11. HR department, employee, project, and task creation; accessible task movement to In Progress.
+12. Workflow creation and explicitly simulated execution with a persisted completed record.
+13. AI conversation creation without invoking an external model.
+14. Authorized admin metrics and runtime views.
+15. Admin user-detail dialog plus suspension and reactivation of a separate disposable account.
+
+Command-palette keyboard opening/Escape, dialog focus containment and trigger-focus return, notification-center opening, non-admin route denial, and mobile navigation also passed.
+
+### User-route matrix — 52/52 passed
+
+Routes:
+
+`/dashboard`, `/products`, `/suppliers`, `/customers`, `/finance`, `/orders`, `/data`, `/analytics`, `/bi`, `/transform`, `/people`, `/workflows`, `/ai-analysis`
+
+Each route was tested at:
+
+- Desktop: 1440 × 1000, light and dark.
+- Mobile: 375 × 812, light and dark.
+
+Every state reported zero axe violations, document/body horizontal overflow, clipped actionable controls outside intentional scroll regions, console errors, uncaught page errors, or failed HTTP responses.
+
+### Authorized admin matrix — 20/20 passed
+
+The `Overview`, `Users`, `Organizations`, `Audit Logs`, and `System` tabs were each tested at desktop/mobile in light/dark mode. All 20 states reported the same clean result. Non-admin access to `/admin` was separately verified to redirect to the dashboard.
+
+### Repairs validated by the final sweeps
+
+- Correct workspace IDs in five creation forms.
+- Accessible names for icon-only buttons, period inputs, progress bars, and admin controls.
+- Light/dark contrast corrections.
+- Keyboard-focusable scrollable tables and log regions.
+- Responsive action groups and scrollable mobile tabs.
+
+## Standalone Production Verification
+
+- `dist/boot.js` started on port 3000 from a directory containing only the build output and `package.json`.
+- No `node_modules` directory was present.
+- Root and guest session endpoints returned HTTP 200.
+- The complete 36-test suite passed again against this production server.
+- Bundle scan found no configured credential values or credential-bearing files.
+
+## Load and Rate-Limit Observations
+
+An initial unthrottled burst engaged the existing 100-requests/minute/path limiter; those 429 responses were retained as rate-limit evidence and **not** reported as successful performance traffic.
+
+A subsequent paced production check targeted 90 requests/minute/path for 30 seconds per scenario:
+
+| Scenario | Successful responses | p50 | p95 | p99 | Network errors |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Static application shell | 45/45 HTTP 200 | 2.73 ms | 4.81 ms | 5.26 ms | 0 |
+| Authenticated session restoration | 45/45 HTTP 200 | 6.25 ms | 14.61 ms | 26.34 ms | 0 |
+| Tenant dashboard overview query | 45/45 HTTP 200 | 8.92 ms | 16.16 ms | 38.78 ms | 0 |
+
+Environment: one local production Node process with disposable MariaDB. These short paced results are smoke observations, **not** capacity, soak, failover, or production-scale certification.
+
+## External and Infrastructure Tests Not Run
+
+| Test | Status | Reason |
+| --- | --- | --- |
+| SendGrid accepted delivery | BLOCKED | No authorized API credential or verified sender is configured. Current state remains `not_configured`. |
+| Production existing-data preservation and restore | NOT RUN | Requires the actual production database, approved backup, and recovery procedure. |
+| Multi-instance SSE delivery | NOT RUN | Current implementation is in-process. |
+| Production-scale load and long soak | NOT RUN | Requires production-like infrastructure and realistic sustained traffic. |
+| Managed pool/failover/HTTPS/disaster recovery | NOT RUN | Requires managed infrastructure and recovery objectives. |
+| External AI model acceptance in browser | NOT RUN | Conversation persistence was tested; no external model invocation was needed for this pass. |
+
+## Conclusion
+
+The local migration, live API, tenant-isolation, real-data browser, accessibility, responsive, standalone-artifact, dependency, and limited paced-production checks pass. External delivery and production-infrastructure acceptance remain explicitly open and must not be inferred from these results.

@@ -39,10 +39,7 @@ export function CountUp({ to, decimals = 0, prefix = '', suffix = '', duration =
 
   useEffect(() => {
     if (!started) return
-    if (reduced) {
-      setValue(to)
-      return
-    }
+    if (reduced) return
     let raf = 0
     const t0 = performance.now()
     const tick = (now: number) => {
@@ -55,7 +52,7 @@ export function CountUp({ to, decimals = 0, prefix = '', suffix = '', duration =
     return () => cancelAnimationFrame(raf)
   }, [started, to, duration, reduced])
 
-  const formatted = value.toLocaleString('en-US', {
+  const formatted = (reduced ? to : value).toLocaleString('en-US', {
     minimumFractionDigits: decimals,
     maximumFractionDigits: decimals,
   })

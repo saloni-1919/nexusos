@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { createRouter, authedQuery } from "../middleware";
 import { getDb } from "../queries/connection";
-import { products, inventoryBalances, suppliers, purchaseOrders, purchaseOrderItems, salesOrders, salesOrderItems, customers, stockMovements, chartOfAccounts, journalEntries, journalLines } from "@db/schema";
-import { eq, and, sql, desc, count, gte } from "drizzle-orm";
+import { products, inventoryBalances, suppliers, purchaseOrders, salesOrders, salesOrderItems, customers, stockMovements, chartOfAccounts, journalEntries, journalLines } from "@db/schema";
+import { eq, and, sql, desc, gte, lte } from "drizzle-orm";
 
 export const analyticsRouter = createRouter({
   sales: authedQuery.input(z.object({
@@ -109,8 +109,6 @@ export const analyticsRouter = createRouter({
     toPeriod: z.string(),
   })).query(async ({ input }) => {
     const db = getDb();
-    const { profitAndLoss, balanceSheet } = await import("./finance.trpc");
-    // We can't easily call other routers, so duplicate the logic
     const accounts = await db.select().from(chartOfAccounts).where(eq(chartOfAccounts.organizationId, input.organizationId));
     const entries = await db.select().from(journalEntries).where(
       and(eq(journalEntries.organizationId, input.organizationId), eq(journalEntries.isPosted, true), gte(journalEntries.period, input.fromPeriod), lte(journalEntries.period, input.toPeriod))

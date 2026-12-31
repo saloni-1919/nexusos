@@ -1,9 +1,18 @@
 import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { chartOfAccounts, journalEntries, journalLines, purchaseOrders, salesOrders, payments, expenses } from "@db/schema";
+import { chartOfAccounts, journalEntries, journalLines, purchaseOrders, salesOrders } from "@db/schema";
 import { eq, and, desc, sql, gte, lte } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { TRPCError } from "@trpc/server";
+import { assertOrganizationMember } from "../services/tenant";
+
+async function getAuthorizedJournalEntry(id: string, userId: string) {
+  const [entry] = await getDb().select().from(journalEntries).where(eq(journalEntries.id, id)).limit(1);
+  if (!entry) throw new TRPCError({ code: "NOT_FOUND", message: "Journal entry not found" });
+  await assertOrganizationMember(userId, entry.organizationId);
+  return entry;
+}
 
 export const financeRouter = createRouter({
   // Chart of Accounts
@@ -12,7 +21,7 @@ export const financeRouter = createRouter({
     type: z.enum(["asset", "liability", "equity", "revenue", "expense"]).optional(),
   })).query(async ({ input }) => {
     const db = getDb();
-    let query = db.select().from(chartOfAccounts).where(eq(chartOfAccounts.organizationId, input.organizationId));
+    const query = db.select().from(chartOfAccounts).where(eq(chartOfAccounts.organizationId, input.organizationId));
     const all = await query.orderBy(chartOfAccounts.code);
     if (input.type) return all.filter(a => a.type === input.type);
     return all;
@@ -25,8 +34,15 @@ export const financeRouter = createRouter({
     subType: z.string().optional(),
     parentId: z.string().optional(),
     organizationId: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
+    if (input.parentId) {
+      const [parent] = await db.select({ id: chartOfAccounts.id }).from(chartOfAccounts).where(and(
+        eq(chartOfAccounts.id, input.parentId), eq(chartOfAccounts.organizationId, input.organizationId),
+      )).limit(1);
+      if (!parent) throw new TRPCError({ code: "BAD_REQUEST", message: "Parent account is not in this organization" });
+    }
     const id = createId();
     await db.insert(chartOfAccounts).values({ id, ...input });
     return { id };
@@ -49,10 +65,9 @@ export const financeRouter = createRouter({
 
   getJournalEntry: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    const [entry] = await db.select().from(journalEntries).where(eq(journalEntries.id, input.id)).limit(1);
-    if (!entry) throw new Error("Journal entry not found");
+    const entry = await getAuthorizedJournalEntry(input.id, ctx.auth.user!.id);
     const lines = await db.select().from(journalLines).where(eq(journalLines.journalEntryId, input.id));
     const accounts = await db.select().from(chartOfAccounts).where(eq(chartOfAccounts.organizationId, entry.organizationId));
     return { entry, lines: lines.map(l => ({ ...l, account: accounts.find(a => a.id === l.accountId) })) };
@@ -75,6 +90,13 @@ export const financeRouter = createRouter({
     const totalDebit = input.lines.reduce((sum, l) => sum + l.debit, 0);
     const totalCredit = input.lines.reduce((sum, l) => sum + l.credit, 0);
     if (Math.abs(totalDebit - totalCredit) > 0.001) throw new Error("Journal entry must balance");
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
+    for (const line of input.lines) {
+      const [account] = await db.select({ id: chartOfAccounts.id }).from(chartOfAccounts).where(and(
+        eq(chartOfAccounts.id, line.accountId), eq(chartOfAccounts.organizationId, input.organizationId),
+      )).limit(1);
+      if (!account) throw new TRPCError({ code: "BAD_REQUEST", message: "An account is not in this organization" });
+    }
 
     const id = createId();
     await db.transaction(async (tx) => {
@@ -99,6 +121,7 @@ export const financeRouter = createRouter({
     id: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getAuthorizedJournalEntry(input.id, ctx.auth.user!.id);
     await db.update(journalEntries).set({
       isPosted: true, postedAt: new Date(), postedBy: ctx.auth.user!.id,
     }).where(eq(journalEntries.id, input.id));
@@ -151,7 +174,7 @@ export const financeRouter = createRouter({
       : [];
 
     let revenue = 0, expenses = 0;
-    const details: any[] = [];
+    const details: { account: (typeof accounts)[number]; amount: number }[] = [];
     for (const a of accounts) {
       const accountLines = lines.filter(l => l.accountId === a.id);
       const debit = accountLines.reduce((sum, l) => sum + Number(l.debit), 0);
@@ -182,7 +205,7 @@ export const financeRouter = createRouter({
       : [];
 
     let assets = 0, liabilities = 0, equity = 0;
-    const details: any[] = [];
+    const details: { account: (typeof accounts)[number]; amount: number }[] = [];
     for (const a of accounts) {
       const accountLines = lines.filter(l => l.accountId === a.id);
       const debit = accountLines.reduce((sum, l) => sum + Number(l.debit), 0);
@@ -204,7 +227,10 @@ export const financeRouter = createRouter({
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
     const [po] = await db.select().from(purchaseOrders).where(eq(purchaseOrders.id, input.purchaseOrderId)).limit(1);
-    if (!po) throw new Error("PO not found");
+    if (!po) throw new TRPCError({ code: "NOT_FOUND", message: "PO not found" });
+    if (po.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Purchase order is not in this organization" });
+    }
 
     const period = new Date().toISOString().slice(0, 7);
     const id = createId();
@@ -239,7 +265,10 @@ export const financeRouter = createRouter({
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
     const [so] = await db.select().from(salesOrders).where(eq(salesOrders.id, input.salesOrderId)).limit(1);
-    if (!so) throw new Error("SO not found");
+    if (!so) throw new TRPCError({ code: "NOT_FOUND", message: "SO not found" });
+    if (so.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Sales order is not in this organization" });
+    }
 
     const period = new Date().toISOString().slice(0, 7);
     const id = createId();

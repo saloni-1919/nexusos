@@ -1,0 +1,58 @@
+# NexusOS Next Steps
+
+Priorities are ordered by production risk and external dependencies.
+
+## Completed Local Foundation
+
+- Isolated MariaDB migration/seed and all 36 automated tests.
+- Live authentication, session, organization/workspace, and two-tenant business acceptance.
+- Real-data UI flows for ERP, finance, BI, ETL, HR, workflows, notifications, AI conversations, connections, datasets, and authorized admin.
+- Seventy-two authenticated browser accessibility/responsive states.
+- Standalone production bundle, credential scan, zero-vulnerability audit, and limited paced production smoke.
+
+These results apply to the disposable local environment only.
+
+## 1. Test SendGrid Delivery
+
+1. Configure a server-only SendGrid credential and verified sender only in the authorized environment.
+2. Send test, invitation, and alert messages; verify SendGrid acceptance and recipient delivery.
+3. Confirm failures and missing configuration remain distinct from `sent` and that credentials never reach logs or frontend artifacts.
+
+## 2. Harden Production Security
+
+1. Add a comprehensive CSRF strategy for cookie-authenticated mutations.
+2. Complete MFA, email verification, and password-reset flows with adversarial tests.
+3. Add and test file-ingestion size limits, malicious-input handling, and decompression/resource ceilings.
+4. Evaluate database row-level security as defense in depth alongside the verified application-level tenant checks.
+5. Expand authorization tests for every future router and direct resource lookup.
+
+## 3. Replace Simulation with Durable Automation
+
+1. Define explicit workflow connector semantics and authorization boundaries.
+2. Move execution to durable jobs with schedules, retries, idempotency, dead-letter handling, and audit events.
+3. Keep simulated execution clearly distinguished until real external actions are implemented and accepted.
+4. Measure ETL memory/time ceilings with large datasets and move long executions to bounded background workers.
+
+## 4. Prepare Multi-Instance Infrastructure
+
+1. Move SSE fan-out to an authorized shared transport before running multiple application instances.
+2. Validate managed database pooling, connection limits, migrations, and failover behavior.
+3. Configure HTTPS, proxy-aware rate limiting, log retention, metrics, alerts, and secret management.
+4. Automate backups and perform timed restore drills with documented recovery objectives.
+5. Reconnect behavior and multi-instance notification delivery need explicit browser/API acceptance.
+
+## 5. Expand Quality and Performance Coverage
+
+1. Run long-duration soak and realistic concurrent production-like load with error budgets and accepted latency targets.
+2. Test additional browsers and assistive technologies, dynamic validation errors, long content, and every dialog state.
+3. Exercise authorized AI provider behavior, quota exhaustion, latency, and response-quality evaluation without executing model-authored SQL.
+4. Evaluate Recharts 3 and current ESLint upgrades with visual and tooling regression tests.
+5. Measure route-level loading before further bundle optimization.
+
+## 6. Delivery Discipline
+
+1. Keep `.env` and all credentials out of version control and deployment bundles.
+2. Preserve the reviewed-migration workflow; never drop tables or use destructive/forced migration recovery.
+3. Initialize or restore Git metadata only through the authorized project path; never force-push.
+4. Save a website version only through the correct project identity, and distinguish version saving from public publishing.
+5. Update this file and `TEST_REPORT.md` after each verification stage; never convert blocked or skipped checks into passes without evidence.

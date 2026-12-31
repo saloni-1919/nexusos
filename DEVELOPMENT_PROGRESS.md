@@ -1,151 +1,86 @@
 # NexusOS Development Progress
 
-## Completed Modules
+Last verified: 2026-12-31
 
-### Phase 1 — Foundation (COMPLETED)
-- [x] Complete database schema (35+ tables)
-  - Auth: users, sessions, loginHistory, passwordResets, emailVerifications
-  - Organizations: organizations, memberships, invitations, workspaces
-  - RBAC: roles, permissions, rolePermissions
-  - ERP Products: productCategories, products, warehouses, inventoryBalances, stockMovements
-  - ERP Procurement: suppliers, supplierProducts, purchaseRequisitions, purchaseRequisitionItems, purchaseOrders, purchaseOrderItems, goodsReceipts
-  - ERP Sales: customers, salesOrders, salesOrderItems
-  - Finance: chartOfAccounts, journalEntries, journalLines
-  - Data: dataConnections, datasets
-  - Analytics: dashboards, charts, metrics
-  - AI: aiConversations, aiMessages, unstructuredAnalyses, aiUsage
-  - Workflows: workflows, workflowExecutions
-  - System: notifications, auditLogs, systemConfig, featureFlags, pilotRequests
-  - Legacy: events, dismissedAlerts
-- [x] Database relations (full Drizzle relations)
-- [x] Seed script with comprehensive demo data
+## Status Model
 
-### Phase 2 — Authentication (COMPLETED)
-- [x] User registration with PBKDF2 password hashing
-- [x] Login with session tokens
-- [x] Logout and session revocation
-- [x] Session validation middleware
-- [x] tRPC auth context
-- [x] REST auth routes
-- [x] Frontend auth provider (React Context)
-- [x] Login page
-- [x] Register page
-- [x] Protected routes
+- **Verified locally**: the stated automated or live-browser checks passed in this workspace against disposable data.
+- **Implemented — external verification pending**: source and local tests exist, but third-party delivery, production data, multi-instance behavior, or production-infrastructure acceptance is incomplete.
+- **Blocked**: a required external credential, service, or environment is absent.
 
-### Phase 3 — Multi-Tenancy (COMPLETED)
-- [x] Organization creation
-- [x] Workspace creation
-- [x] Membership management
-- [x] Organization switching
-- [x] Workspace switching
-- [x] Tenant-scoped queries
+No module is considered production-complete merely because its files exist.
 
-### Phase 4 — RBAC (COMPLETED)
-- [x] 12 system roles seeded
-- [x] Role-based middleware (public, authed, admin)
-- [x] Permission system (permissions table, rolePermissions)
-- [x] Super admin detection
+## Current Verification Snapshot
 
-### Phase 5 — App Shell (COMPLETED)
-- [x] Collapsible sidebar
-- [x] Organization switcher
-- [x] Workspace switcher
-- [x] Command palette (⌘K)
-- [x] Dark/light mode toggle
-- [x] Notification bell
-- [x] User avatar menu
-- [x] Breadcrumb navigation
-- [x] Mobile responsive
+- Dependency installation and lockfile restoration: **PASS**.
+- TypeScript frontend and server checks: **PASS**.
+- ESLint: **PASS**, zero findings.
+- Combined Vitest run: **36 passed, 0 skipped** across six test files.
+- Disposable MariaDB test environment: **PASS**; reviewed initial migration for 59 tables applied and seed completed.
+- Live authentication integration: **11/11 passed**.
+- Live two-tenant business isolation: **9/9 passed**.
+- Existing API integration tests: **7/7 passed**.
+- Production frontend and self-contained server build: **PASS**.
+- Standalone production artifact without `node_modules`: **PASS**; all 36 tests also passed against that server.
+- Authenticated browser accessibility/responsive sweep: **72/72 states passed** with zero axe violations, horizontal overflow, clipped controls, console errors, page errors, or failed requests.
+- Dependency audit: **PASS**, zero known vulnerabilities.
+- Production credential scan: **PASS**; no configured secret values or credential-bearing files found in the bundle.
+- Local paced production smoke: **PASS** for its limited scope; 45/45 HTTP 200 responses per endpoint with no network errors.
 
-### Phase 6 — Super Admin Panel (COMPLETED)
-- [x] Platform overview with stats cards
-- [x] User management (list, search, view, suspend/activate)
-- [x] Organization management (list, plan changes, status)
-- [x] Audit logs viewer
-- [x] System status page
-- [x] REST API endpoints
-- [x] tRPC router
+## Requested Module Status
 
-### Phase 7 — Existing Features (PRESERVED)
-- [x] Landing page (GSAP scroll-driven)
-- [x] Data Studio (CSV/Excel/JSON ingestion)
-- [x] AI unstructured text analysis
-- [x] Dashboard, Products, Suppliers, Orders, Analytics pages
+| Module | Current implementation | Verified boundary |
+| --- | --- | --- |
+| BI Dashboard Builder | Dashboard CRUD, live chart widgets, drag/resize layouts, filtering, preview, save, export, and sharing are implemented. | Real browser creation, live widget addition, and saving passed; authorized persistence and cross-tenant rejection passed. Sharing/export edge cases and production-scale use remain open. |
+| Data Transformation | Visual pipeline editor, joins, unions, aggregation, calculated columns, cycle detection, preview, execution history, and export are implemented. | Real browser creation, preview, save, and recorded execution passed; engine unit tests and cross-tenant checks passed. Large-dataset and durable scheduled execution remain unverified. |
+| HR & Project Management | Employees, departments, projects, tasks, invitations, and accessible Kanban status movement are implemented. | Real browser department/employee/project/task creation and task movement passed; live tenant checks passed. |
+| Real-time Notifications | Per-user persisted notifications, unread state, notification center, and SSE stream are implemented. | Ownership and cross-tenant behavior passed; notification-center interaction passed. SSE remains in-process and multi-instance fan-out is unverified. |
+| Email Integration | SendGrid invitation, alert, test-message, delivery-log, and explicit `sent` / `failed` / `not_configured` states are implemented. | Live data/authorization behavior passed. **Delivery acceptance is blocked** by missing SendGrid credentials and a verified sender; no provider delivery is claimed. |
+| Advanced Admin | Process/database metrics, user and organization administration, audit views, and sanitized runtime logs are implemented. | Authorized live metrics and runtime views passed; user detail, suspension, and reactivation passed. Non-admin route denial passed. All 20 admin browser states passed. |
+| ERP & Finance | Products, suppliers, customers, sales orders, purchase orders, accounts, journals, and tenant-aware inventory/order operations are implemented. | Real browser creation passed for products, suppliers, customers, sales/purchase orders with line items, accounts, and a balanced two-line journal. Direct-ID and cross-tenant API checks passed. |
+| AI & Data Connections | Conversation persistence, usage isolation, review-only SQL generation, connections, and datasets are implemented. | Real browser conversation, connection, and dataset creation passed; live isolation checks passed. Model-authored SQL is never executed. External model delivery was not invoked in the browser acceptance run. |
+| Accessibility & Mobile | Semantic labels, contrast, keyboard-reachable tables/log regions, responsive headers, scrollable tabs, and mobile navigation were repaired. | 13 user routes at desktop/mobile in light/dark plus five admin tabs in the same matrix: **72 states, zero axe violations**. This is a sampled WCAG audit, not a claim of every possible dynamic state. |
+| Load Testing | A production standalone server was exercised with paced authenticated traffic. | Local single-process smoke only. At a target of 90 requests/minute/path, each scenario returned 45/45 HTTP 200 responses. Production capacity, pooling, SSE fan-out, failover, and soak behavior remain untested. |
 
-## Completed (Continued)
+## Additional Completed Engineering Work
 
-### Phase 7 — Complete ERP (COMPLETED)
-- [x] Product management: full CRUD, categories, warehouses
-- [x] Inventory management: balances, stock movements, adjustments
-- [x] Supplier management: full CRUD, product linking
-- [x] Procurement: requisitions, PO lifecycle, goods receipt
-- [x] Customer management: full CRM, segmentation
-- [x] Sales orders: creation, fulfillment, stock deduction
-- [x] All ERP frontend pages with dialogs and workflows
+### Authentication and Tenant Security
 
-## Completed (Continued)
+- Registration/login errors now map to conflict, unauthorized, and forbidden responses instead of generic server errors.
+- Cookie and bearer session restoration, invalid/expired sessions, logout revocation, and tenant session independence are covered by live tests.
+- Organization and workspace headers are sanitized against actual membership.
+- Authenticated tRPC procedures centrally validate supplied organization IDs.
+- BI, ETL, HR, workflows, notifications, invitations, AI, ERP, finance, connections, and datasets have authorized resource lookup and adversarial cross-tenant coverage.
+- Notification reads and ERP/finance/data direct-ID mutations reject foreign records rather than returning misleading success.
+- Frontend product, sales-order, purchase-order, connection, and dataset creation now submits the real workspace ID and disables submission when no workspace is selected.
+- Admin selectors exclude password hashes, MFA secrets, session tokens, and refresh tokens.
+- Model-authored SQL is review-only and is never executed by NexusOS.
+- Workflow execution is explicitly simulated and performs no external actions.
 
-### Phase 8 — Finance & Accounting (COMPLETED)
-- [x] Chart of accounts: full CRUD, type classification
-- [x] Journal entries: creation with double-entry balance validation
-- [x] Posting: draft to posted workflow
-- [x] Trial balance: period-based with debit/credit/balance
-- [x] P&L statement: revenue, expenses, net income
-- [x] Balance sheet: assets, liabilities, equity with balance check
-- [x] Auto-generation: journal entries from POs and SOs
-- [x] Finance page: COA, JE creation, all financial reports
+### Application Shell and Performance
 
-### Phase 9 — Operational Dashboard (COMPLETED)
-- [x] Real org-scoped KPIs: products, suppliers, customers, POs, SOs, inventory value
-- [x] Financial summary: revenue, expenses, profit from actual journal entries
-- [x] Low stock alerts with reorder point comparison
-- [x] Pending approvals: POs and SOs awaiting action
-- [x] Recent activity: latest POs and SOs
-- [x] Top customers by lifetime value
-- [x] Auto-refresh every 30 seconds
+- Route-level lazy loading and separate vendor chunks remain in place; the primary entry chunk is approximately 432 kB.
+- Basic PWA manifest, icons, production service-worker registration, and offline application-shell support are present; API responses are not cached offline.
+- Server dependencies are bundled into `dist/boot.js`; the artifact runs without an installed dependency directory.
+- Nested build-tool dependency resolution was corrected; final audit reports zero vulnerabilities.
 
-### Phase 10 — Analytics (COMPLETED)
-- [x] Sales analytics: revenue, order counts, avg value, status breakdown, top products
-- [x] Procurement analytics: total spend, PO status, supplier performance ranking
-- [x] Inventory analytics: total value, low/over stock counts, recent movements
-- [x] Customer analytics: segments, lifetime value, top customers
+### Browser Quality Repairs
 
-## Partially Completed
+- Fixed five workspace-ID creation defects found before live UI acceptance.
+- Added accessible names to icon-only actions, native period inputs, progress bars, and administration controls.
+- Corrected light/dark contrast in operational, BI, ETL, and administration views.
+- Made horizontal tables and runtime/audit log regions keyboard reachable.
+- Fixed clipped mobile action groups and made tab rows horizontally scrollable.
+- Verified command-palette keyboard behavior, dialog focus containment/return, notification opening, mobile navigation, and non-admin route denial.
 
-- [~] Data integration (schema complete, needs connectors)
-- [~] BI dashboard builder (schema complete, needs canvas)
-- [~] AI (unstructured analysis working, needs NL→SQL, RAG)
-- [~] Workflows (schema complete, needs builder)
+## Not Production-Complete
 
-## Remaining Modules
-
-### High Priority
-- [ ] Complete inventory management UI and API
-- [ ] Complete procurement management UI and API
-- [ ] Complete sales and CRM UI and API
-- [ ] Complete finance and accounting UI and API
-- [ ] Universal data integration platform
-- [ ] Persistent dataset management
-- [ ] Data preparation and transformation
-- [ ] Semantic layer and data modeling
-- [ ] Business intelligence and dashboard builder
-- [ ] Reporting and KPI center
-- [ ] AI intelligence platform (extend existing)
-- [ ] Workflow automation
-- [ ] Collaboration and notifications
-- [ ] Human resources
-- [ ] Project management
-
-### Medium Priority
-- [ ] Security hardening (CSP, CSRF, XSS, audit)
-- [ ] Performance optimization
-- [ ] Deployment and DevOps (Docker, CI/CD)
-- [ ] Monitoring and observability
-- [ ] Backup and disaster recovery
-- [ ] Commercial features (optional)
-
-### Low Priority
-- [ ] Comprehensive documentation
-- [ ] End-to-end testing
-- [ ] Accessibility audit
-- [ ] Internationalization
+1. SendGrid accepted delivery requires authorized credentials and a verified sender.
+2. The actual production database, existing-data preservation, backup restoration, and disaster-recovery objectives have not been tested.
+3. CSRF defenses still need a comprehensive token strategy for cookie-authenticated mutations.
+4. SSE requires a shared event transport before multi-instance deployment.
+5. The workflow runner remains synchronous simulation; durable jobs, retries, schedules, and real connectors are not implemented.
+6. MFA, email verification, and password reset remain incomplete.
+7. File-ingestion limits, malicious-workbook handling, and very large-file behavior need explicit adversarial tests.
+8. Production-scale load, long-duration soak, managed database pooling, multi-instance SSE, HTTPS, and failover tests require suitable infrastructure.
+9. No commit, force-push, deployment, or public publish has been performed.

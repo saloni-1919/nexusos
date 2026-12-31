@@ -2,19 +2,17 @@ import { Link, useLocation, useNavigate } from "react-router";
 import { useAuth } from "@/providers/auth";
 import { useState, useEffect } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/components/ui/button";
+import NotificationCenter from "@/components/NotificationCenter";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger,
+  DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Separator } from "@/components/ui/separator";
 import {
   LayoutDashboard, Package, Truck, ClipboardList, BarChart3, Brain, Users, BookOpen, Database, GitBranch,
-  Settings, Bell, Search, ChevronLeft, ChevronRight, Moon, Sun,
-  LogOut, User, Building2, Layers, Shield, Home, Menu, X,
-  Command, Sparkles,
+  Settings, Search, ChevronLeft, ChevronRight, Moon, Sun,
+  LogOut, User, Building2, Layers, Shield, Menu, X,
+  Command, Sparkles, Table2, Shuffle, FolderKanban,
 } from "lucide-react";
 
 const mainNav = [
@@ -26,6 +24,9 @@ const mainNav = [
   { path: "/orders", label: "Orders", icon: ClipboardList },
   { path: "/data", label: "Data", icon: Database },
   { path: "/analytics", label: "Analytics", icon: BarChart3 },
+  { path: "/bi", label: "BI Builder", icon: Table2 },
+  { path: "/transform", label: "Transform", icon: Shuffle },
+  { path: "/people", label: "People & Projects", icon: FolderKanban },
   { path: "/workflows", label: "Workflows", icon: GitBranch },
   { path: "/ai-analysis", label: "AI Analysis", icon: Brain },
 ];
@@ -63,7 +64,7 @@ export default function Layout() {
   };
 
   return (
-    <div className={cn("min-h-screen flex bg-slate-50", darkMode && "dark")}>
+    <div className={cn("app-theme min-h-screen flex bg-slate-50 text-slate-900", darkMode && "dark")}>
       {/* Mobile overlay */}
       {mobileOpen && (
         <div className="fixed inset-0 bg-black/50 z-40 lg:hidden" onClick={() => setMobileOpen(false)} />
@@ -83,7 +84,7 @@ export default function Layout() {
             </div>
             {!collapsed && <span className="font-bold text-lg tracking-tight whitespace-nowrap">NexusOS</span>}
           </Link>
-          <button onClick={() => setMobileOpen(false)} className="ml-auto lg:hidden">
+          <button onClick={() => setMobileOpen(false)} className="ml-auto lg:hidden" aria-label="Close navigation">
             <X className="w-5 h-5" />
           </button>
         </div>
@@ -168,7 +169,7 @@ export default function Layout() {
               className={cn(
                 "flex items-center gap-3 px-3 py-2 rounded-lg text-sm font-medium transition-colors mt-4",
                 activePath === "/admin"
-                  ? "bg-amber-600 text-white"
+                  ? "bg-amber-700 text-white"
                   : "text-amber-300 hover:bg-slate-800 hover:text-amber-200"
               )}
               title={collapsed ? "Admin" : undefined}
@@ -197,6 +198,7 @@ export default function Layout() {
 
           <button
             onClick={() => setDarkMode(!darkMode)}
+            aria-label={darkMode ? "Use light mode" : "Use dark mode"}
             className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
             title={collapsed ? "Toggle Theme" : undefined}
           >
@@ -206,6 +208,7 @@ export default function Layout() {
 
           <button
             onClick={() => setCollapsed(!collapsed)}
+            aria-label={collapsed ? "Expand navigation" : "Collapse navigation"}
             className="hidden lg:flex w-full items-center gap-3 px-3 py-2 rounded-lg text-sm text-slate-400 hover:bg-slate-800 hover:text-white transition-colors"
           >
             {collapsed ? <ChevronRight className="w-4 h-4 shrink-0" /> : <ChevronLeft className="w-4 h-4 shrink-0" />}
@@ -218,7 +221,7 @@ export default function Layout() {
       <div className="flex-1 flex flex-col min-w-0">
         {/* Top Bar */}
         <header className="h-14 bg-white border-b border-slate-200 flex items-center px-4 gap-4 sticky top-0 z-30">
-          <button onClick={() => setMobileOpen(true)} className="lg:hidden p-2 -ml-2 hover:bg-slate-100 rounded-md">
+          <button onClick={() => setMobileOpen(true)} className="lg:hidden p-2 -ml-2 hover:bg-slate-100 rounded-md" aria-label="Open navigation">
             <Menu className="w-5 h-5" />
           </button>
 
@@ -238,7 +241,7 @@ export default function Layout() {
           {/* Search */}
           <button
             onClick={() => setCommandOpen(true)}
-            className="hidden md:flex items-center gap-2 px-3 py-1.5 text-sm text-slate-400 bg-slate-100 rounded-md hover:bg-slate-200 transition-colors"
+            className="hidden md:flex items-center gap-2 px-3 py-1.5 text-sm text-slate-600 bg-slate-100 rounded-md hover:bg-slate-200 transition-colors"
           >
             <Search className="w-4 h-4" />
             <span>Search...</span>
@@ -246,26 +249,12 @@ export default function Layout() {
           </button>
 
           {/* Notifications */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button className="relative p-2 hover:bg-slate-100 rounded-md">
-                <Bell className="w-5 h-5 text-slate-600" />
-                <span className="absolute top-1 right-1 w-2 h-2 bg-red-500 rounded-full" />
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-80">
-              <DropdownMenuLabel>Notifications</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <div className="px-3 py-6 text-center text-sm text-slate-400">
-                No new notifications
-              </div>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <NotificationCenter />
 
           {/* User Menu */}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <button className="flex items-center gap-2 p-1 hover:bg-slate-100 rounded-md">
+              <button className="flex items-center gap-2 p-1 hover:bg-slate-100 rounded-md" aria-label="Open account menu">
                 <Avatar className="w-8 h-8">
                   <AvatarFallback className="bg-blue-600 text-white text-xs">
                     {user?.name?.split(" ").map(n => n[0]).join("").toUpperCase() || user?.email?.[0].toUpperCase() || "U"}
@@ -300,7 +289,7 @@ export default function Layout() {
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-6 overflow-y-auto">
+        <main id="main-content" className="flex-1 p-3 sm:p-6 overflow-y-auto">
           <Outlet />
         </main>
       </div>

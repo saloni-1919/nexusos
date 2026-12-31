@@ -1,5 +1,7 @@
+import type { Context, Next } from "hono";
+
 export function securityHeaders() {
-  return async (c: any, next: any) => {
+  return async (c: Context, next: Next) => {
     c.header("X-Content-Type-Options", "nosniff");
     c.header("X-Frame-Options", "DENY");
     c.header("X-XSS-Protection", "1; mode=block");

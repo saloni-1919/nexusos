@@ -1,10 +1,10 @@
-import { relations } from "drizzle-orm";
 import {
   mysqlTable,
   varchar,
   text,
   int,
   decimal,
+  double,
   timestamp,
   boolean,
   json,
@@ -526,6 +526,39 @@ export const datasets = mysqlTable("datasets", {
   index("dataset_ws_idx").on(table.workspaceId),
 ]);
 
+export const transformationPipelines = mysqlTable("transformation_pipelines", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  name: varchar("name", { length: 255 }).notNull(),
+  description: text("description"),
+  definition: json("definition").$type<unknown>().notNull(),
+  schedule: varchar("schedule", { length: 100 }),
+  isActive: boolean("is_active").notNull().default(true),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  createdBy: varchar("created_by", { length: 36 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+}, (table) => [
+  index("transform_pipeline_org_idx").on(table.organizationId),
+  index("transform_pipeline_ws_idx").on(table.workspaceId),
+]);
+
+export const transformationExecutions = mysqlTable("transformation_executions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  pipelineId: varchar("pipeline_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  status: mysqlEnum("status", ["running", "completed", "failed"]).notNull().default("running"),
+  rowCount: int("row_count"),
+  durationMs: int("duration_ms"),
+  output: json("output").$type<unknown>(),
+  error: text("error"),
+  startedAt: timestamp("started_at").notNull().defaultNow(),
+  completedAt: timestamp("completed_at"),
+}, (table) => [
+  index("transform_execution_pipeline_idx").on(table.pipelineId),
+  index("transform_execution_org_idx").on(table.organizationId),
+]);
+
 // ── 9. ANALYTICS & DASHBOARDS ───────────────────────────────
 
 export const dashboards = mysqlTable("dashboards", {
@@ -692,6 +725,23 @@ export const notifications = mysqlTable("notifications", {
   index("notif_read_idx").on(table.isRead),
 ]);
 
+export const emailDeliveries = mysqlTable("email_deliveries", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  recipient: varchar("recipient", { length: 255 }).notNull(),
+  subject: varchar("subject", { length: 255 }).notNull(),
+  category: mysqlEnum("category", ["invitation", "alert", "test"]).notNull(),
+  status: mysqlEnum("status", ["queued", "not_configured", "sent", "failed"]).notNull().default("queued"),
+  providerMessageId: varchar("provider_message_id", { length: 255 }),
+  error: text("error"),
+  createdBy: varchar("created_by", { length: 36 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  sentAt: timestamp("sent_at"),
+}, (table) => [
+  index("email_delivery_org_idx").on(table.organizationId, table.createdAt),
+  index("email_delivery_status_idx").on(table.status),
+]);
+
 // ── 13. AUDIT & SYSTEM ──────────────────────────────────────
 
 export const auditLogs = mysqlTable("audit_logs", {
@@ -740,7 +790,79 @@ export const featureFlags = mysqlTable("feature_flags", {
   updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
 });
 
-// ── 14. PILOT REQUESTS (legacy) ─────────────────────────────
+// ── 14. HR & PROJECT MANAGEMENT ─────────────────────────────
+
+export const departments = mysqlTable("departments", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  name: varchar("name", { length: 160 }).notNull(),
+  description: text("description"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("department_workspace_name_idx").on(table.workspaceId, table.name),
+  index("department_org_idx").on(table.organizationId),
+]);
+
+export const employees = mysqlTable("employees", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  departmentId: varchar("department_id", { length: 36 }),
+  userId: varchar("user_id", { length: 36 }),
+  name: varchar("name", { length: 255 }).notNull(),
+  email: varchar("email", { length: 255 }).notNull(),
+  jobTitle: varchar("job_title", { length: 160 }).notNull(),
+  employmentType: mysqlEnum("employment_type", ["full_time", "part_time", "contractor", "intern"]).notNull().default("full_time"),
+  status: mysqlEnum("status", ["active", "on_leave", "terminated"]).notNull().default("active"),
+  startDate: varchar("start_date", { length: 10 }),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+}, (table) => [
+  uniqueIndex("employee_workspace_email_idx").on(table.workspaceId, table.email),
+  index("employee_org_idx").on(table.organizationId),
+  index("employee_department_idx").on(table.departmentId),
+]);
+
+export const projects = mysqlTable("projects", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  name: varchar("name", { length: 200 }).notNull(),
+  description: text("description"),
+  status: mysqlEnum("status", ["planning", "active", "on_hold", "completed"]).notNull().default("planning"),
+  startDate: varchar("start_date", { length: 10 }),
+  dueDate: varchar("due_date", { length: 10 }),
+  createdBy: varchar("created_by", { length: 36 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+}, (table) => [
+  index("project_workspace_idx").on(table.workspaceId),
+  index("project_org_idx").on(table.organizationId),
+]);
+
+export const projectTasks = mysqlTable("project_tasks", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  projectId: varchar("project_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  title: varchar("title", { length: 240 }).notNull(),
+  description: text("description"),
+  status: mysqlEnum("status", ["backlog", "todo", "in_progress", "review", "done"]).notNull().default("todo"),
+  priority: mysqlEnum("priority", ["low", "medium", "high", "urgent"]).notNull().default("medium"),
+  assigneeId: varchar("assignee_id", { length: 36 }),
+  dueDate: varchar("due_date", { length: 10 }),
+  position: int("position").notNull().default(0),
+  createdBy: varchar("created_by", { length: 36 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+  updatedAt: timestamp("updated_at").notNull().defaultNow().onUpdateNow(),
+}, (table) => [
+  index("task_project_status_idx").on(table.projectId, table.status, table.position),
+  index("task_assignee_idx").on(table.assigneeId),
+  index("task_org_idx").on(table.organizationId),
+]);
+
+// ── 15. PILOT REQUESTS (legacy) ─────────────────────────────
 
 export const pilotRequests = mysqlTable("pilot_requests", {
   id: varchar("id", { length: 36 }).primaryKey(),
@@ -772,5 +894,54 @@ export const dismissedAlerts = mysqlTable("dismissed_alerts", {
   workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
   sku: varchar("sku", { length: 100 }).notNull(),
 }, (table) => [
+  uniqueIndex("dismissed_ws_sku_idx").on(table.workspaceId, table.sku),
   index("dismissed_ws_idx").on(table.workspaceId),
+]);
+
+// ── PUBLIC LANDING-PAGE DEMO (isolated from tenant ERP data) ──
+
+export const demoWorkspaces = mysqlTable("demo_workspaces", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  nextPoNum: int("next_po_num").notNull().default(1020),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+});
+
+export const demoSuppliers = mysqlTable("demo_suppliers", {
+  pk: int("pk").autoincrement().primaryKey(),
+  id: varchar("id", { length: 50 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+}, (table) => [
+  uniqueIndex("demo_supplier_ws_id_idx").on(table.workspaceId, table.id),
+  index("demo_supplier_ws_idx").on(table.workspaceId),
+]);
+
+export const demoProducts = mysqlTable("demo_products", {
+  pk: int("pk").autoincrement().primaryKey(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  sku: varchar("sku", { length: 100 }).notNull(),
+  name: varchar("name", { length: 255 }).notNull(),
+  stock: int("stock").notNull().default(0),
+  reorderPoint: int("reorder_point").notNull().default(0),
+  unitCost: double("unit_cost").notNull().default(0),
+  supplierId: varchar("supplier_id", { length: 50 }).notNull(),
+}, (table) => [
+  uniqueIndex("demo_product_ws_sku_idx").on(table.workspaceId, table.sku),
+  index("demo_product_ws_idx").on(table.workspaceId),
+]);
+
+export const demoOrders = mysqlTable("demo_orders", {
+  pk: int("pk").autoincrement().primaryKey(),
+  id: varchar("id", { length: 50 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  supplierId: varchar("supplier_id", { length: 50 }).notNull(),
+  productSku: varchar("product_sku", { length: 100 }).notNull(),
+  qty: int("qty").notNull(),
+  status: mysqlEnum("status", ["pending", "approved", "received", "cancelled"]).notNull().default("pending"),
+  source: mysqlEnum("source", ["seed", "manual", "reorder"]).notNull().default("manual"),
+  createdAt: varchar("created_at", { length: 20 }).notNull(),
+  total: double("total").notNull().default(0),
+}, (table) => [
+  uniqueIndex("demo_order_ws_id_idx").on(table.workspaceId, table.id),
+  index("demo_order_ws_idx").on(table.workspaceId),
 ]);

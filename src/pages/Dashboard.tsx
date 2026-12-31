@@ -1,20 +1,15 @@
-import { useState } from "react";
 import { trpc } from "@/providers/trpc";
 import { useAuth } from "@/providers/auth";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-  Package, Truck, ClipboardList, ShoppingCart, Users, DollarSign,
-  TrendingUp, TrendingDown, AlertTriangle, ArrowUpRight, Warehouse,
-  BarChart3, Activity
+  Package, Truck, ClipboardList, ShoppingCart, Users, DollarSign, AlertTriangle, Warehouse, Activity, type LucideIcon
 } from "lucide-react";
 
 export default function Dashboard() {
   const { organizationId, workspaceId } = useAuth();
-  const [period, setPeriod] = useState("current");
 
   const { data: overview, isLoading } = trpc.dashboard.overview.useQuery(
     { organizationId: organizationId || "", workspaceId: workspaceId || undefined },
@@ -32,7 +27,7 @@ export default function Dashboard() {
           <CardContent className="pt-6 text-center space-y-4">
             <Activity className="w-12 h-12 text-slate-300 mx-auto" />
             <h3 className="text-lg font-medium">Welcome to NexusOS</h3>
-            <p className="text-sm text-slate-500">Select an organization from the sidebar to view your dashboard.</p>
+            <p className="text-sm text-slate-500 dark:text-slate-400">Select an organization from the sidebar to view your dashboard.</p>
           </CardContent>
         </Card>
       </div>
@@ -43,7 +38,7 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h2 className="text-2xl font-bold">Dashboard</h2>
           <p className="text-sm text-slate-500">Real-time business overview</p>
@@ -55,11 +50,11 @@ export default function Dashboard() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-        <KpiCard title="Products" value={overview?.counts.products ?? 0} icon={Package} color="text-blue-600" bg="bg-blue-50" />
+        <KpiCard title="Products" value={overview?.counts.products ?? 0} icon={Package} color="text-blue-600 dark:text-blue-400" bg="bg-blue-50" />
         <KpiCard title="Suppliers" value={overview?.counts.suppliers ?? 0} icon={Truck} color="text-amber-600" bg="bg-amber-50" />
         <KpiCard title="Customers" value={overview?.counts.customers ?? 0} icon={Users} color="text-violet-600" bg="bg-violet-50" />
-        <KpiCard title="Purchase Orders" value={overview?.counts.purchaseOrders ?? 0} icon={ClipboardList} color="text-rose-600" bg="bg-rose-50" />
-        <KpiCard title="Sales Orders" value={overview?.counts.salesOrders ?? 0} icon={ShoppingCart} color="text-emerald-600" bg="bg-emerald-50" />
+        <KpiCard title="Purchase Orders" value={overview?.counts.purchaseOrders ?? 0} icon={ClipboardList} color="text-rose-600 dark:text-rose-400" bg="bg-rose-50" />
+        <KpiCard title="Sales Orders" value={overview?.counts.salesOrders ?? 0} icon={ShoppingCart} color="text-emerald-700 dark:text-emerald-400" bg="bg-emerald-50" />
         <KpiCard title="Inventory Value" value={`$${(overview?.inventory.totalValue ?? 0).toFixed(0)}`} icon={Warehouse} color="text-cyan-600" bg="bg-cyan-50" />
       </div>
 
@@ -70,16 +65,16 @@ export default function Dashboard() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><DollarSign className="w-4 h-4" /> Financial Summary — {overview?.financial.period}</CardTitle></CardHeader>
           <CardContent className="space-y-4">
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Revenue</span>
-              <span className="font-medium text-emerald-600">${overview?.financial.revenue.toFixed(2) ?? "0.00"}</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">Revenue</span>
+              <span className="font-medium text-emerald-700 dark:text-emerald-400">${overview?.financial.revenue.toFixed(2) ?? "0.00"}</span>
             </div>
             <div className="flex items-center justify-between">
-              <span className="text-sm text-slate-500">Expenses</span>
-              <span className="font-medium text-rose-600">${overview?.financial.expenses.toFixed(2) ?? "0.00"}</span>
+              <span className="text-sm text-slate-500 dark:text-slate-400">Expenses</span>
+              <span className="font-medium text-rose-600 dark:text-rose-400">${overview?.financial.expenses.toFixed(2) ?? "0.00"}</span>
             </div>
             <div className="border-t pt-2 flex items-center justify-between">
               <span className="text-sm font-medium">Net Profit</span>
-              <span className={`font-bold ${(overview?.financial.profit ?? 0) >= 0 ? "text-blue-600" : "text-rose-600"}`}>
+              <span className={`font-bold ${(overview?.financial.profit ?? 0) >= 0 ? "text-blue-600 dark:text-blue-400" : "text-rose-600 dark:text-rose-400"}`}>
                 ${overview?.financial.profit.toFixed(2) ?? "0.00"}
               </span>
             </div>
@@ -95,12 +90,12 @@ export default function Dashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 max-h-48 overflow-y-auto">
-            {alerts?.lowStock.length === 0 && <p className="text-sm text-slate-400">All stock levels healthy</p>}
+            {alerts?.lowStock.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">All stock levels healthy</p>}
             {alerts?.lowStock.map((item, i) => (
               <div key={i} className="flex items-center justify-between p-2 rounded bg-amber-50 border border-amber-100">
                 <div>
                   <p className="text-sm font-medium">{item.name}</p>
-                  <p className="text-xs text-slate-500">{item.sku}</p>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">{item.sku}</p>
                 </div>
                 <Badge variant="outline" className="text-xs text-amber-700">{item.quantity} / {item.reorderPoint}</Badge>
               </div>
@@ -113,8 +108,8 @@ export default function Dashboard() {
           <CardHeader><CardTitle className="text-base flex items-center gap-2"><ClipboardList className="w-4 h-4" /> Pending Approvals</CardTitle></CardHeader>
           <CardContent className="space-y-3">
             <div>
-              <p className="text-xs text-slate-500 mb-1">Purchase Orders</p>
-              {alerts?.pendingPOs.length === 0 && <p className="text-sm text-slate-400">None pending</p>}
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Purchase Orders</p>
+              {alerts?.pendingPOs.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">None pending</p>}
               {alerts?.pendingPOs.map(po => (
                 <div key={po.id} className="flex items-center justify-between text-sm">
                   <span>{po.number}</span>
@@ -123,8 +118,8 @@ export default function Dashboard() {
               ))}
             </div>
             <div className="border-t pt-2">
-              <p className="text-xs text-slate-500 mb-1">Sales Orders</p>
-              {alerts?.pendingSOs.length === 0 && <p className="text-sm text-slate-400">None pending</p>}
+              <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Sales Orders</p>
+              {alerts?.pendingSOs.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">None pending</p>}
               {alerts?.pendingSOs.map(so => (
                 <div key={so.id} className="flex items-center justify-between text-sm">
                   <span>{so.number}</span>
@@ -155,7 +150,7 @@ export default function Dashboard() {
                 ))}
               </TableBody>
             </Table>
-            {overview?.recentPOs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No recent POs</p>}
+            {overview?.recentPOs.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No recent POs</p>}
           </CardContent>
         </Card>
 
@@ -176,7 +171,7 @@ export default function Dashboard() {
                 ))}
               </TableBody>
             </Table>
-            {overview?.recentSOs.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No recent SOs</p>}
+            {overview?.recentSOs.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No recent SOs</p>}
           </CardContent>
         </Card>
       </div>
@@ -189,18 +184,18 @@ export default function Dashboard() {
             {overview?.topCustomers.map(c => (
               <div key={c.id} className="p-4 rounded-lg border text-center">
                 <p className="font-medium text-sm">{c.name}</p>
-                <p className="text-lg font-bold text-emerald-600">${Number(c.lifetimeValue).toFixed(2)}</p>
+                <p className="text-lg font-bold text-emerald-700 dark:text-emerald-400">${Number(c.lifetimeValue).toFixed(2)}</p>
               </div>
             ))}
           </div>
-          {overview?.topCustomers.length === 0 && <p className="text-sm text-slate-400 text-center py-4">No customer data</p>}
+          {overview?.topCustomers.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No customer data</p>}
         </CardContent>
       </Card>
     </div>
   );
 }
 
-function KpiCard({ title, value, icon: Icon, color, bg }: any) {
+function KpiCard({ title, value, icon: Icon, color, bg }: { title: string; value: string | number; icon: LucideIcon; color: string; bg: string }) {
   return (
     <Card>
       <CardContent className="pt-6">
@@ -210,7 +205,7 @@ function KpiCard({ title, value, icon: Icon, color, bg }: any) {
           </div>
           <div>
             <p className="text-xl font-bold">{value}</p>
-            <p className="text-xs text-slate-500">{title}</p>
+            <p className="text-xs text-slate-500 dark:text-slate-400">{title}</p>
           </div>
         </div>
       </CardContent>

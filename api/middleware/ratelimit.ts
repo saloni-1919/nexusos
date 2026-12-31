@@ -1,4 +1,4 @@
-import { getConnInfo } from "@hono/node-server/conninfo";
+import type { Context, Next } from "hono";
 
 interface RateLimitEntry {
   count: number;
@@ -10,9 +10,9 @@ const WINDOW_MS = 60 * 1000; // 1 minute
 const MAX_REQUESTS = 100; // per minute
 
 export function rateLimitMiddleware() {
-  return async (c: any, next: any) => {
-    const info = getConnInfo(c);
-    const key = `${info.remote.address}:${c.req.path}`;
+  return async (c: Context, next: Next) => {
+    const address = c.req.header("x-forwarded-for")?.split(",")[0]?.trim() || c.req.header("x-real-ip") || "local";
+    const key = `${address}:${c.req.path}`;
     const now = Date.now();
 
     let entry = store.get(key);

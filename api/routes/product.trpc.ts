@@ -1,9 +1,31 @@
 import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
 import { getDb } from "../queries/connection";
-import { products, productCategories, warehouses, inventoryBalances, stockMovements, suppliers, supplierProducts } from "@db/schema";
-import { eq, and, desc, like, sql } from "drizzle-orm";
+import { products, productCategories, warehouses, inventoryBalances, stockMovements, supplierProducts } from "@db/schema";
+import { eq, and, desc } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { TRPCError } from "@trpc/server";
+import { assertOrganizationMember, assertWorkspaceAccess } from "../services/tenant";
+
+async function getProduct(id: string, userId: string) {
+  const [product] = await getDb().select().from(products).where(eq(products.id, id)).limit(1);
+  if (!product) throw new TRPCError({ code: "NOT_FOUND", message: "Product not found" });
+  await assertOrganizationMember(userId, product.organizationId);
+  return product;
+}
+
+async function assertCategory(id: string | undefined, organizationId: string) {
+  if (!id) return;
+  const [category] = await getDb().select({ id: productCategories.id }).from(productCategories)
+    .where(and(eq(productCategories.id, id), eq(productCategories.organizationId, organizationId))).limit(1);
+  if (!category) throw new TRPCError({ code: "BAD_REQUEST", message: "Category is not in this organization" });
+}
+
+async function assertWarehouse(id: string, organizationId: string) {
+  const [warehouse] = await getDb().select({ id: warehouses.id }).from(warehouses)
+    .where(and(eq(warehouses.id, id), eq(warehouses.organizationId, organizationId))).limit(1);
+  if (!warehouse) throw new TRPCError({ code: "BAD_REQUEST", message: "Warehouse is not in this organization" });
+}
 
 export const productRouter = createRouter({
   // Categories
@@ -21,6 +43,8 @@ export const productRouter = createRouter({
     parentId: z.string().optional(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
+    await assertCategory(input.parentId, input.organizationId);
     const id = createId();
     await db.insert(productCategories).values({
       id, name: input.name, description: input.description, parentId: input.parentId, organizationId: input.organizationId,
@@ -37,9 +61,9 @@ export const productRouter = createRouter({
     isActive: z.boolean().optional(),
   })).query(async ({ input }) => {
     const db = getDb();
-    let query = db.select().from(products).where(eq(products.organizationId, input.organizationId));
-    if (input.workspaceId) query = db.select().from(products).where(and(eq(products.organizationId, input.organizationId), eq(products.workspaceId, input.workspaceId))) as any;
-    const all = await db.select().from(products).where(eq(products.organizationId, input.organizationId)).orderBy(products.name);
+    const conditions = [eq(products.organizationId, input.organizationId)];
+    if (input.workspaceId) conditions.push(eq(products.workspaceId, input.workspaceId));
+    const all = await db.select().from(products).where(and(...conditions)).orderBy(products.name);
     let filtered = all;
     if (input.search) filtered = filtered.filter(p => p.name.toLowerCase().includes(input.search!.toLowerCase()) || p.sku.toLowerCase().includes(input.search!.toLowerCase()));
     if (input.categoryId) filtered = filtered.filter(p => p.categoryId === input.categoryId);
@@ -49,10 +73,9 @@ export const productRouter = createRouter({
 
   get: authedQuery.input(z.object({
     id: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    const [product] = await db.select().from(products).where(eq(products.id, input.id)).limit(1);
-    if (!product) throw new Error("Product not found");
+    const product = await getProduct(input.id, ctx.auth.user!.id);
     const inventory = await db.select().from(inventoryBalances).where(eq(inventoryBalances.productId, input.id));
     const supplierLinks = await db.select().from(supplierProducts).where(eq(supplierProducts.productId, input.id));
     return { product, inventory, supplierLinks };
@@ -71,9 +94,14 @@ export const productRouter = createRouter({
     workspaceId: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await assertWorkspaceAccess(ctx.auth.user!.id, input.organizationId, input.workspaceId);
+    await assertCategory(input.categoryId, input.organizationId);
     const id = createId();
     await db.insert(products).values({
-      id, ...input,
+      id,
+      ...input,
+      unitCost: String(input.unitCost),
+      unitPrice: String(input.unitPrice),
     });
     return { id };
   }),
@@ -89,17 +117,24 @@ export const productRouter = createRouter({
     unitPrice: z.number().optional(),
     barcode: z.string().optional(),
     isActive: z.boolean().optional(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    const product = await getProduct(input.id, ctx.auth.user!.id);
+    await assertCategory(input.categoryId, product.organizationId);
     const { id, ...data } = input;
-    await db.update(products).set(data).where(eq(products.id, id));
+    await db.update(products).set({
+      ...data,
+      unitCost: data.unitCost === undefined ? undefined : String(data.unitCost),
+      unitPrice: data.unitPrice === undefined ? undefined : String(data.unitPrice),
+    }).where(eq(products.id, id));
     return { ok: true };
   }),
 
   archive: authedMutation.input(z.object({
     id: z.string(),
-  })).mutation(async ({ input }) => {
+  })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    await getProduct(input.id, ctx.auth.user!.id);
     await db.update(products).set({ isActive: false }).where(eq(products.id, input.id));
     return { ok: true };
   }),
@@ -129,8 +164,9 @@ export const productRouter = createRouter({
   // Inventory
   inventory: authedQuery.input(z.object({
     productId: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
+    await getProduct(input.productId, ctx.auth.user!.id);
     return db.select().from(inventoryBalances).where(eq(inventoryBalances.productId, input.productId));
   }),
 
@@ -143,6 +179,11 @@ export const productRouter = createRouter({
     organizationId: z.string(),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
+    const product = await getProduct(input.productId, ctx.auth.user!.id);
+    if (product.organizationId !== input.organizationId) {
+      throw new TRPCError({ code: "FORBIDDEN", message: "Product is not in this organization" });
+    }
+    await assertWarehouse(input.warehouseId, input.organizationId);
     const [existing] = await db.select().from(inventoryBalances).where(
       and(eq(inventoryBalances.productId, input.productId), eq(inventoryBalances.warehouseId, input.warehouseId))
     ).limit(1);
@@ -183,9 +224,13 @@ export const productRouter = createRouter({
   stockMovements: authedQuery.input(z.object({
     organizationId: z.string(),
     productId: z.string().optional(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
     if (input.productId) {
+      const product = await getProduct(input.productId, ctx.auth.user!.id);
+      if (product.organizationId !== input.organizationId) {
+        throw new TRPCError({ code: "FORBIDDEN", message: "Product is not in this organization" });
+      }
       return db.select().from(stockMovements).where(
         and(eq(stockMovements.organizationId, input.organizationId), eq(stockMovements.productId, input.productId))
       ).orderBy(desc(stockMovements.createdAt));

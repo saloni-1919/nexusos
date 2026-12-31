@@ -2,7 +2,7 @@
   "name": "nexusos",
   "private": true,
   "version": "0.1.0",
-  "description": "NexusOS \u2014 a scroll-driven product site for a unified business operating platform (ERP + BI + automation + AI), with working in-browser demos and a full backend API.",
+  "description": "NexusOS — a scroll-driven product site for a unified business operating platform (ERP + BI + automation + AI), with working in-browser demos and a full backend API.",
   "license": "MIT",
   "type": "module",
   "scripts": {
@@ -20,12 +20,18 @@
     "db:push": "drizzle-kit push",
     "check:app": "tsc -p tsconfig.app.json --noEmit",
     "check:server": "tsc -p tsconfig.server.json --noEmit",
-    "build:server": "esbuild api/boot.ts --platform=node --bundle --format=esm --outdir=dist --external:hono --external:@hono/* --external:drizzle-orm --external:mysql2 --external:@trpc/* --external:superjson --external:zod --external:dotenv --external:ai --external:@ai-sdk/* --external:@paralleldrive/* --banner:js=\"import { createRequire } from 'module';const require = createRequire(import.meta.url);\""
+    "build:server": "NODE_PATH=./node_modules esbuild api/boot.ts --platform=node --bundle --format=esm --outdir=dist --banner:js=\"import { createRequire } from 'module';const require = createRequire(import.meta.url);\""
   },
   "dependencies": {
+    "@ai-sdk/openai-compatible": "2.0.78",
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/utilities": "^3.2.2",
     "@fontsource/ibm-plex-mono": "^5.3.0",
     "@fontsource/space-grotesk": "^5.3.0",
+    "@hono/node-server": "^2.1.13",
+    "@hono/zod-validator": "^0.9.3",
     "@hookform/resolvers": "^5.2.2",
+    "@paralleldrive/cuid2": "^2.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-aspect-ratio": "^1.1.8",
@@ -56,8 +62,8 @@
     "@trpc/client": "^11.8.1",
     "@trpc/react-query": "^11.8.1",
     "@trpc/server": "^11.8.1",
+    "@xyflow/react": "^13.1.0",
     "ai": "6.0.290",
-    "@ai-sdk/openai-compatible": "2.0.78",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -67,7 +73,6 @@
     "embla-carousel-react": "^8.6.0",
     "gsap": "^3.15.1",
     "hono": "^4.8.3",
-    "@hono/node-server": "^1.14.3",
     "input-otp": "^1.4.2",
     "lenis": "^1.3.27",
     "lucide-react": "^0.562.0",
@@ -77,31 +82,36 @@
     "react": "^19.2.0",
     "react-day-picker": "^9.13.0",
     "react-dom": "^19.2.0",
+    "react-grid-layout": "^3.1.0",
     "react-hook-form": "^7.70.0",
     "react-resizable-panels": "^4.2.2",
     "react-router": "^7.6.1",
+    "read-excel-file": "^9.3.32",
     "recharts": "^2.15.4",
     "sonner": "^2.0.7",
     "superjson": "^2.2.6",
     "tailwind-merge": "^3.4.0",
     "vaul": "^1.1.2",
-    "xlsx": "^0.18.5",
-    "zod": "^3.24.1",
-    "@paralleldrive/cuid2": "^2.2.2",
-    "@hono/zod-validator": "^0.4.3"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
     "@eslint/js": "^9.39.1",
+    "@hono/vite-dev-server": "^0.26.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^24.10.1",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^5.1.1",
+    "autocannon": "^9.0.0",
     "autoprefixer": "^10.4.23",
-    "esbuild": "^0.25.0",
+    "drizzle-kit": "^0.31.11",
+    "esbuild": "^0.28.2",
     "eslint": "^9.39.1",
     "eslint-plugin-react-hooks": "^7.0.1",
     "eslint-plugin-react-refresh": "^0.4.24",
+    "eslint-plugin-unused-imports": "^4.4.1",
     "gh-pages": "^6.3.0",
     "globals": "^16.5.0",
     "kimi-plugin-inspect-react": "^1.0.3",
@@ -109,11 +119,20 @@
     "prettier": "^3.5.3",
     "tailwindcss": "^3.4.19",
     "tailwindcss-animate": "^1.0.7",
+    "tsx": "^4.23.18",
     "tw-animate-css": "^1.4.0",
     "typescript": "~5.9.3",
     "typescript-eslint": "^8.46.4",
     "vite": "^7.2.4",
-    "vitest": "^3.2.0",
-    "@hono/vite-dev-server": "^0.19.0"
+    "vitest": "^4.1.12"
+  },
+  "overrides": {
+    "@hono/vite-dev-server": {
+      "minimatch": "11.0.28"
+    },
+    "@hono/node-server": "^2.1.13",
+    "@esbuild-kit/core-utils": {
+      "esbuild": "0.25.12"
+    }
   }
 }

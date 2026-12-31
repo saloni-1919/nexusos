@@ -1,6 +1,6 @@
 import { relations } from "drizzle-orm";
 import {
-  users, sessions, loginHistory, passwordResets, emailVerifications,
+  users, sessions, loginHistory,
   organizations, memberships, invitations, workspaces,
   roles, permissions, rolePermissions,
   products, productCategories, warehouses, inventoryBalances, stockMovements,
@@ -10,7 +10,7 @@ import {
   chartOfAccounts, journalEntries, journalLines,
   dataConnections, datasets,
   dashboards, charts, metrics,
-  aiConversations, aiMessages, unstructuredAnalyses, aiUsage,
+  aiConversations, aiMessages,
   workflows, workflowExecutions,
   notifications, auditLogs,
 } from "./schema";

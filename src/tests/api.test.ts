@@ -2,7 +2,9 @@ import { describe, it, expect } from 'vitest'
 
 const API = 'http://localhost:3000/api'
 
-describe('NexusOS REST API', () => {
+const runIntegration = process.env.RUN_API_INTEGRATION === 'true'
+
+describe.skipIf(!runIntegration)('NexusOS REST API (requires running server and test database)', () => {
   let workspaceId: string
 
   it('POST /workspaces — creates workspace with seed data', async () => {
@@ -39,7 +41,7 @@ describe('NexusOS REST API', () => {
   it('POST /workspaces/:id/orders/:orderId/approve — approves pending order', async () => {
     const stateRes = await fetch(`${API}/workspaces/${workspaceId}`)
     const state = await stateRes.json()
-    const pendingOrder = state.orders.find((o: any) => o.status === 'pending')
+    const pendingOrder = state.orders.find((order: { status: string }) => order.status === 'pending')
     expect(pendingOrder).toBeDefined()
 
     const res = await fetch(`${API}/workspaces/${workspaceId}/orders/${pendingOrder.id}/approve`, { method: 'POST' })

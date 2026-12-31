@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useAuth } from "@/providers/auth";
+import { trpc } from "@/providers/trpc";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,16 +18,20 @@ export default function Register() {
   const [isLoading, setIsLoading] = useState(false);
   const { register } = useAuth();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const inviteToken = params.get("invite");
+  const acceptInvitation = trpc.email.acceptInvitation.useMutation();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError("");
     setIsLoading(true);
     try {
-      await register({ email, password, name, organizationName: orgName || undefined });
+      await register({ email, password, name, organizationName: inviteToken ? undefined : orgName || undefined });
+      if (inviteToken) await acceptInvitation.mutateAsync({ token: inviteToken });
       navigate("/dashboard");
-    } catch (err: any) {
-      setError(err.message || "Registration failed");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Registration failed");
     } finally {
       setIsLoading(false);
     }
@@ -37,7 +42,7 @@ export default function Register() {
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
           <CardTitle className="text-2xl">Create account</CardTitle>
-          <CardDescription>Get started with NexusOS</CardDescription>
+          <CardDescription>{inviteToken ? "Create your account to accept the organization invitation" : "Get started with NexusOS"}</CardDescription>
         </CardHeader>
         <CardContent>
           {error && (
@@ -59,16 +64,16 @@ export default function Register() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={8} />
             </div>
-            <div className="space-y-2">
+            {!inviteToken && <div className="space-y-2">
               <Label htmlFor="org">Organization Name (optional)</Label>
               <Input id="org" value={orgName} onChange={e => setOrgName(e.target.value)} placeholder="Acme Corp" />
-            </div>
+            </div>}
             <Button type="submit" className="w-full" disabled={isLoading}>
               {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Creating...</> : "Create Account"}
             </Button>
           </form>
-          <p className="text-center text-sm text-slate-500 mt-4">
-            Already have an account? <Link to="/login" className="text-blue-600 hover:underline">Sign in</Link>
+          <p className="text-center text-sm text-slate-300 mt-4">
+            Already have an account? <Link to={`/login${inviteToken ? `?invite=${encodeURIComponent(inviteToken)}` : ""}`} className="text-blue-300 underline">Sign in</Link>
           </p>
         </CardContent>
       </Card>

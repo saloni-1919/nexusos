@@ -1,9 +1,11 @@
 import type { FetchCreateContextFnOptions } from "@trpc/server/adapters/fetch";
-import { validateSession } from "./services/auth";
-import type { AuthContext } from "../middleware/auth";
+import { getAccessibleOrganizationId, validateSession } from "./services/auth";
+import type { AuthContext } from "./middleware/auth";
 
 export async function createContext({ req }: FetchCreateContextFnOptions): Promise<{ auth: AuthContext }> {
-  const token = req.headers.get("Authorization")?.replace("Bearer ", "") || "";
+  const cookieToken = req.headers.get("cookie")?.split(";").map((part) => part.trim())
+    .find((part) => part.startsWith("nexus_session="))?.split("=").slice(1).join("=") || "";
+  const token = req.headers.get("Authorization")?.replace("Bearer ", "") || decodeURIComponent(cookieToken);
   const auth: AuthContext = {
     user: null,
     session: null,
@@ -24,7 +26,9 @@ export async function createContext({ req }: FetchCreateContextFnOptions): Promi
       };
       auth.session = { id: result.session.id, token };
       auth.isAuthenticated = true;
-      auth.isSuperAdmin = result.user.email === process.env.SUPER_ADMIN_EMAIL;
+      auth.organizationId = await getAccessibleOrganizationId(result.user.id, auth.organizationId);
+      const superAdminEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+      auth.isSuperAdmin = Boolean(superAdminEmail && superAdminEmail !== "demo@nexusos.io" && result.user.email.toLowerCase() === superAdminEmail);
     }
   }
 

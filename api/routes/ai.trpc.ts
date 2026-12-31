@@ -1,11 +1,13 @@
 import { z } from "zod";
 import { createRouter, authedQuery, authedMutation } from "../middleware";
+import { TRPCError } from "@trpc/server";
 import { generateText } from "ai";
 import { createOpenAICompatible } from "@ai-sdk/openai-compatible";
 import { getDb } from "../queries/connection";
 import { aiConversations, aiMessages, aiUsage, unstructuredAnalyses, datasets, products, customers, suppliers, purchaseOrders, salesOrders } from "@db/schema";
 import { eq, and, desc, sql } from "drizzle-orm";
 import { createId } from "@paralleldrive/cuid2";
+import { assertOrganizationMember } from "../services/tenant";
 
 const provider = createOpenAICompatible({
   name: "nexus-ai",
@@ -82,11 +84,30 @@ export const aiRouter = createRouter({
     return { id, type: input.type, result: parsed ?? raw, raw };
   }),
 
+  history: authedQuery.query(async ({ ctx }) => {
+    const db = getDb();
+    const items = await db.select().from(unstructuredAnalyses)
+      .where(and(
+        eq(unstructuredAnalyses.userId, ctx.auth.user!.id),
+        eq(unstructuredAnalyses.organizationId, ctx.auth.organizationId || ""),
+      ))
+      .orderBy(desc(unstructuredAnalyses.createdAt))
+      .limit(50);
+    return items.map((item) => ({
+      id: item.id,
+      type: item.analysisType,
+      result: item.result,
+      textPreview: item.text.slice(0, 240),
+      createdAt: item.createdAt,
+    }));
+  }),
+
   // NL → SQL
   nlToSql: authedMutation.input(z.object({
     question: z.string().min(1),
     organizationId: z.string(),
   })).mutation(async ({ input, ctx }) => {
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
     const schema = await getSchemaContext(input.organizationId);
     const systemPrompt = `You are a SQL expert for NexusOS. The database has these tables for organization ${input.organizationId}:
 - products (id, sku, name, unitCost, unitPrice, organizationId, workspaceId)
@@ -111,16 +132,9 @@ Generate a safe READ-ONLY MySQL query. Use parameterized organizationId. Never u
       return { sql: null, error: "Query contains dangerous operations and was blocked", safe: false };
     }
 
-    // Execute the query safely
+    // Generated SQL is review-only. Never execute model-authored SQL directly: even a
+    // keyword blocklist cannot prove tenant isolation or read-only behavior.
     const db = getDb();
-    let results: any[] = [];
-    try {
-      // Use raw query with organization filter
-      const safeQuery = sqlQuery; // Organization filter applied below
-      results = await db.execute(sql.raw(safeQuery + ' LIMIT 100'));
-    } catch (err: any) {
-      return { sql: sqlQuery, error: err.message, safe: true, results: [] };
-    }
 
     // Track usage
     await db.insert(aiUsage).values({
@@ -129,7 +143,7 @@ Generate a safe READ-ONLY MySQL query. Use parameterized organizationId. Never u
       tokensOutput: sqlQuery.length / 4, costUsd: "0.002", feature: "nl_to_sql",
     });
 
-    return { sql: sqlQuery, results: results.slice(0, 100), safe: true };
+    return { sql: sqlQuery, results: [], safe: false, execution: "review_only", message: "Generated SQL was not executed. Use the curated analytics endpoints for verified tenant-scoped results." };
   }),
 
   // Conversational AI Analyst
@@ -158,9 +172,19 @@ Generate a safe READ-ONLY MySQL query. Use parameterized organizationId. Never u
     content: z.string().min(1),
   })).mutation(async ({ input, ctx }) => {
     const db = getDb();
-    // Save user message
+    const userId = ctx.auth.user!.id;
+    const organizationId = ctx.auth.organizationId || "";
+    const [conversation] = await db.select({ id: aiConversations.id }).from(aiConversations)
+      .where(and(
+        eq(aiConversations.id, input.conversationId),
+        eq(aiConversations.userId, userId),
+        eq(aiConversations.organizationId, organizationId),
+      )).limit(1);
+    if (!conversation) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+
+    // Save user message only after proving conversation ownership and tenant scope.
     await db.insert(aiMessages).values({
-      id: createId(), conversationId: input.conversationId,
+      id: createId(), conversationId: conversation.id,
       role: "user", content: input.content,
     });
 
@@ -170,12 +194,13 @@ Generate a safe READ-ONLY MySQL query. Use parameterized organizationId. Never u
       .orderBy(desc(aiMessages.createdAt))
       .limit(10);
 
-    const context = await getSchemaContext(ctx.auth.organizationId || "");
+    const context = await getSchemaContext(organizationId);
+    const historyContext = history.reverse().map((message) => `${message.role}: ${message.content}`).join("\n");
     const systemPrompt = `You are NexusOS AI Analyst. You help users analyze their business data. Available data: ${JSON.stringify(context)}. Be concise, helpful, and suggest specific queries or actions.`;
 
     const { text: response } = await generateText({
       model, system: systemPrompt,
-      prompt: input.content, maxOutputTokens: 2000,
+      prompt: `${historyContext}\nuser: ${input.content}`, maxOutputTokens: 2000,
     });
 
     // Save assistant message
@@ -197,16 +222,24 @@ Generate a safe READ-ONLY MySQL query. Use parameterized organizationId. Never u
 
   getMessages: authedQuery.input(z.object({
     conversationId: z.string(),
-  })).query(async ({ input }) => {
+  })).query(async ({ input, ctx }) => {
     const db = getDb();
-    return db.select().from(aiMessages).where(eq(aiMessages.conversationId, input.conversationId)).orderBy(aiMessages.createdAt);
+    const [conversation] = await db.select({ id: aiConversations.id }).from(aiConversations)
+      .where(and(
+        eq(aiConversations.id, input.conversationId),
+        eq(aiConversations.userId, ctx.auth.user!.id),
+        eq(aiConversations.organizationId, ctx.auth.organizationId || ""),
+      )).limit(1);
+    if (!conversation) throw new TRPCError({ code: "NOT_FOUND", message: "Conversation not found" });
+    return db.select().from(aiMessages).where(eq(aiMessages.conversationId, conversation.id)).orderBy(aiMessages.createdAt);
   }),
 
   // AI Usage tracking
   usage: authedQuery.input(z.object({
     organizationId: z.string(),
-    days: z.number().default(30),
-  })).query(async ({ input }) => {
+    days: z.number().int().min(1).max(365).default(30),
+  })).query(async ({ input, ctx }) => {
+    await assertOrganizationMember(ctx.auth.user!.id, input.organizationId);
     const db = getDb();
     const since = new Date(Date.now() - input.days * 24 * 60 * 60 * 1000);
     const usage = await db.select().from(aiUsage)
