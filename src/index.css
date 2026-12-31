@@ -105,6 +105,12 @@
     outline-offset: 3px;
     border-radius: 2px;
   }
+  [data-sonner-toast][data-type="success"] [data-title] {
+    color: #166534 !important;
+  }
+  .dark [data-sonner-toast][data-type="success"] [data-title] {
+    color: #bbf7d0 !important;
+  }
 }
 
 @layer utilities {

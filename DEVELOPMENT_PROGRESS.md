@@ -15,14 +15,14 @@ No module is considered production-complete merely because its files exist.
 - Dependency installation and lockfile restoration: **PASS**.
 - TypeScript frontend and server checks: **PASS**.
 - ESLint: **PASS**, zero findings.
-- Combined Vitest run: **48 passed, 0 skipped** across eight test files.
-- Disposable MariaDB test environment: **PASS**; reviewed initial migration for 59 tables applied and seed completed.
+- Combined Vitest run: **54 passed, 0 skipped** across nine test files.
+- Disposable MariaDB test environment: **PASS**; reviewed non-destructive migrations applied through the 66-table connector schema.
 - Live authentication integration: **11/11 passed**.
 - Live two-tenant business isolation: **9/9 passed**.
 - Existing API integration tests: **7/7 passed**.
 - Production frontend and self-contained server build: **PASS**.
 - Standalone production artifact without `node_modules`: **PASS**; all 36 tests also passed against that server.
-- Authenticated browser accessibility/responsive sweep: **72/72 states passed** with zero axe violations, horizontal overflow, clipped controls, console errors, page errors, or failed requests.
+- Authenticated browser accessibility/responsive sweep: **72/72 baseline states passed**; five additional connector states also passed with zero axe violations, overflow, console errors, page errors, or failed requests.
 - Dependency audit: **PASS**, zero known vulnerabilities.
 - Production credential scan: **PASS**; no configured secret values or credential-bearing files found in the bundle.
 - Local paced production smoke: **PASS** for its limited scope; 45/45 HTTP 200 responses per endpoint with no network errors.
@@ -38,7 +38,7 @@ No module is considered production-complete merely because its files exist.
 | Email Integration | SendGrid invitation, alert, test, verification, and recovery messages have persisted delivery states. A local file transport supports non-production acceptance. | Live data/authorization and local file-transport acceptance passed. **SendGrid acceptance remains blocked** by missing authorized credentials and a verified sender; local acceptance is not external delivery. |
 | Advanced Admin | Process/database metrics, user and organization administration, audit views, and sanitized runtime logs are implemented. | Authorized live metrics and runtime views passed; user detail, suspension, and reactivation passed. Non-admin route denial passed. All 20 admin browser states passed. |
 | ERP & Finance | Products, suppliers, customers, sales orders, purchase orders, accounts, journals, and tenant-aware inventory/order operations are implemented. | Real browser creation passed for products, suppliers, customers, sales/purchase orders with line items, accounts, and a balanced two-line journal. Direct-ID and cross-tenant API checks passed. |
-| AI & Data Connections | Conversation persistence, usage isolation, review-only SQL generation, connections, and datasets are implemented. | Real browser conversation, connection, and dataset creation passed; live isolation checks passed. Model-authored SQL is never executed. External model delivery was not invoked in the browser acceptance run. |
+| AI & Data Connections | Conversation persistence and review-only SQL generation remain isolated. Real REST/JSON/CSV and read-only MySQL ingestion, encrypted credentials, snapshots, schedules, monitoring, and previews are implemented; PostgreSQL shares the provider implementation. | Six live connector tests, expanded tenant checks, and five authenticated connector browser states passed. PostgreSQL and all other external providers still need their own live acceptance. Model-authored SQL is never executed. |
 | Accessibility & Mobile | Semantic labels, contrast, keyboard-reachable tables/log regions, responsive headers, scrollable tabs, and mobile navigation were repaired. | 13 user routes at desktop/mobile in light/dark plus five admin tabs in the same matrix: **72 states, zero axe violations**. This is a sampled WCAG audit, not a claim of every possible dynamic state. |
 | Load Testing | A production standalone server was exercised with paced authenticated traffic. | Local single-process smoke only. At a target of 90 requests/minute/path, each scenario returned 45/45 HTTP 200 responses. Production capacity, pooling, SSE fan-out, failover, and soak behavior remain untested. |
 
@@ -55,7 +55,7 @@ No module is considered production-complete merely because its files exist.
 - Frontend product, sales-order, purchase-order, connection, and dataset creation now submits the real workspace ID and disables submission when no workspace is selected.
 - Admin selectors exclude password hashes, MFA secrets, session tokens, and refresh tokens.
 - Model-authored SQL is review-only and is never executed by NexusOS.
-- Workflow execution is explicitly simulated and performs no external actions.
+- Workflow simulation remains explicitly separated from real notification, task, and connector execution.
 
 ### CSRF and Account Identity — Verified Locally
 
@@ -74,6 +74,14 @@ No module is considered production-complete merely because its files exist.
 - Real notification and project-task actions commit transactionally with their step records; simulation remains an explicit no-action mode.
 - Cancellation, manual retry, cron validation, organization-scoped job history, and foreign execution/step denial are connected.
 - Five durability tests plus updated tenant workflow acceptance pass. External connector actions remain a separate milestone.
+
+### Real Connectors and Dataset Snapshots — Verified Locally
+
+- REST/JSON/CSV HTTP ingestion supports page/cursor pagination, authentication headers, 25-page and 5 MiB response ceilings, timeouts, same-origin redirects, and private/reserved-address blocking.
+- MySQL and PostgreSQL providers use validated identifiers, fixed read-only SELECT statements, bounded rows, timeouts, and schema/table/column discovery. Live MariaDB acceptance passes; PostgreSQL live acceptance remains open.
+- Credentials use AES-256-GCM at rest and are excluded from API responses. Six connector tests verify ingestion, snapshots, scheduling, failures, resource limits, and credential handling.
+- Full and incremental refreshes persist versioned snapshots and rows, checkpoints, schema drift, duration, byte/page counts, and safe errors without discarding the last good snapshot.
+- Connection test, refresh, history, schedule, version, and preview controls pass five authenticated browser states with no accessibility, overflow, runtime, request, or credential-exposure failures.
 
 ### Application Shell and Performance
 
@@ -99,4 +107,4 @@ No module is considered production-complete merely because its files exist.
 4. The workflow runner remains synchronous simulation; durable jobs, retries, schedules, and real connectors are not implemented.
 5. File-ingestion limits, malicious-workbook handling, and very large-file behavior need explicit adversarial tests.
 6. Production-scale load, long-duration soak, managed database pooling, multi-instance SSE, HTTPS, and failover tests require suitable infrastructure.
-7. Verified baseline and CSRF commits exist locally. GitHub push is blocked by missing authorized credentials; no force-push, deployment, or public publish has been performed.
+7. Verified baseline and CSRF commits exist locally. GitHub push is blocked by missing authorized credentials; no force-push, deployment, or public pu

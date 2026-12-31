@@ -519,6 +519,13 @@ export const dataConnections = mysqlTable("data_connections", {
   isActive: boolean("is_active").notNull().default(true),
   lastSyncAt: timestamp("last_sync_at"),
   lastSyncStatus: mysqlEnum("last_sync_status", ["success", "failed", "pending"]),
+  lastSyncError: text("last_sync_error"),
+  lastSyncRowCount: int("last_sync_row_count"),
+  lastSyncDurationMs: int("last_sync_duration_ms"),
+  lastValidatedAt: timestamp("last_validated_at"),
+  consecutiveFailures: int("consecutive_failures").notNull().default(0),
+  refreshSchedule: varchar("refresh_schedule", { length: 100 }),
+  refreshEnabled: boolean("refresh_enabled").notNull().default(false),
   organizationId: varchar("organization_id", { length: 36 }).notNull(),
   workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
   createdBy: varchar("created_by", { length: 36 }).notNull(),
@@ -544,6 +551,7 @@ export const datasets = mysqlTable("datasets", {
   isPublic: boolean("is_public").notNull().default(false),
   version: int("version").notNull().default(1),
   status: mysqlEnum("status", ["active", "archived", "processing", "error"]).notNull().default("active"),
+  currentSnapshotId: varchar("current_snapshot_id", { length: 36 }),
   organizationId: varchar("organization_id", { length: 36 }).notNull(),
   workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
   createdBy: varchar("created_by", { length: 36 }).notNull(),
@@ -552,6 +560,67 @@ export const datasets = mysqlTable("datasets", {
 }, (table) => [
   index("dataset_org_idx").on(table.organizationId),
   index("dataset_ws_idx").on(table.workspaceId),
+]);
+
+export const connectorIngestions = mysqlTable("connector_ingestions", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  connectionId: varchar("connection_id", { length: 36 }).notNull(),
+  datasetId: varchar("dataset_id", { length: 36 }).notNull(),
+  snapshotId: varchar("snapshot_id", { length: 36 }),
+  jobId: varchar("job_id", { length: 36 }),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  workspaceId: varchar("workspace_id", { length: 36 }).notNull(),
+  requestedBy: varchar("requested_by", { length: 36 }),
+  trigger: mysqlEnum("trigger", ["manual", "scheduled", "retry"]).notNull().default("manual"),
+  mode: mysqlEnum("mode", ["full", "incremental"]).notNull().default("full"),
+  status: mysqlEnum("status", ["queued", "running", "succeeded", "failed"]).notNull().default("queued"),
+  idempotencyKey: varchar("idempotency_key", { length: 255 }).notNull().unique(),
+  rowCount: int("row_count"),
+  columnCount: int("column_count"),
+  byteCount: int("byte_count"),
+  pageCount: int("page_count"),
+  durationMs: int("duration_ms"),
+  checkpoint: json("checkpoint").$type<Record<string, unknown>>(),
+  schema: json("schema").$type<Record<string, unknown>>(),
+  schemaDrift: json("schema_drift").$type<Record<string, unknown>>(),
+  error: text("error"),
+  startedAt: timestamp("started_at"),
+  completedAt: timestamp("completed_at"),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  index("connector_ingestion_connection_idx").on(table.connectionId, table.createdAt),
+  index("connector_ingestion_dataset_idx").on(table.datasetId, table.createdAt),
+  index("connector_ingestion_org_idx").on(table.organizationId, table.createdAt),
+]);
+
+export const datasetSnapshots = mysqlTable("dataset_snapshots", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  datasetId: varchar("dataset_id", { length: 36 }).notNull(),
+  ingestionId: varchar("ingestion_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  version: int("version").notNull(),
+  mode: mysqlEnum("mode", ["full", "incremental"]).notNull(),
+  rowCount: int("row_count").notNull(),
+  columnCount: int("column_count").notNull(),
+  schema: json("schema").$type<Record<string, unknown>>().notNull(),
+  checksum: varchar("checksum", { length: 64 }).notNull(),
+  createdAt: timestamp("created_at").notNull().defaultNow(),
+}, (table) => [
+  uniqueIndex("dataset_snapshot_version_idx").on(table.datasetId, table.version),
+  index("dataset_snapshot_org_idx").on(table.organizationId),
+]);
+
+export const datasetRows = mysqlTable("dataset_rows", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  snapshotId: varchar("snapshot_id", { length: 36 }).notNull(),
+  datasetId: varchar("dataset_id", { length: 36 }).notNull(),
+  organizationId: varchar("organization_id", { length: 36 }).notNull(),
+  rowIndex: int("row_index").notNull(),
+  data: json("data").$type<Record<string, unknown>>().notNull(),
+}, (table) => [
+  uniqueIndex("dataset_row_position_idx").on(table.snapshotId, table.rowIndex),
+  index("dataset_row_dataset_idx").on(table.datasetId, table.snapshotId),
+  index("dataset_row_org_idx").on(table.organizationId),
 ]);
 
 export const transformationPipelines = mysqlTable("transformation_pipelines", {

@@ -6,6 +6,7 @@ import { getDb } from "../queries/connection";
 import { randomToken } from "./crypto";
 import { publishNotification, type RealtimeNotification } from "./notifications";
 import { log } from "../lib/logger";
+import { scheduleDueConnectors } from "./connectors";
 
 type Job = typeof backgroundJobs.$inferSelect;
 type Workflow = typeof workflows.$inferSelect;
@@ -303,6 +304,7 @@ export async function scheduleDueWorkflows(now = new Date()) {
 export async function runWorkerCycle() {
   await recoverStaleJobs();
   await scheduleDueWorkflows();
+  await scheduleDueConnectors();
   let processed = 0;
   while (processed < 10) {
     const job = await claimJob();

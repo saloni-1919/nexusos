@@ -11,7 +11,7 @@ Last reviewed: 2026-12-31
 ## High Priority
 
 4. **SSE is single-process** — Notification fan-out will not span multiple application instances without a shared transport such as a database-backed outbox or authorized cache/pub-sub service.
-5. **External workflow connectors are not implemented** — Durable notification and project-task actions pass locally, but connector ingestion still fails explicitly until real providers, validation, and monitoring are completed. Simulation remains a separate no-action mode.
+5. **Connector coverage is bounded** — REST/JSON/CSV over HTTP and read-only MySQL pass locally; PostgreSQL is implemented but has no live server acceptance in this workspace. MSSQL, MongoDB, SQLite, Snowflake, BigQuery, Redshift, object stores, Google Sheets, webhooks, XML, Excel, and Parquet still require genuine provider implementations and tests. Simulation remains a separate no-action mode.
 6. **External account-email delivery is unverified** — MFA, verification, and recovery pass locally with the file transport. SendGrid-dependent production delivery remains blocked until configured and tested.
 7. **Database authorization is application-enforced** — Live two-tenant tests pass, but database row-level security is not present as an additional defense layer.
 
@@ -49,4 +49,5 @@ Last reviewed: 2026-12-31
 - Replaced misleading burst-throughput observations with a paced production smoke below the rate limit.
 - Added signed CSRF protection and live rejection/acceptance coverage for cookie mutations.
 - Completed local MFA, email verification, password recovery, recovery codes, and reset-session revocation.
-- Added durable workflow jobs, real notification/task actions, cron schedules, idempotency, retries, dead letters, stale-lease recovery, cancellation, and per-step state; combined suite is now 48 passed and 0 skipped.
+- Added durable workflow jobs, real notification/task actions, cron schedules, idempotency, retries, dead letters, stale-lease recovery, cancellation, and per-step state.
+- Added real REST/JSON/CSV and read-only MySQL ingestion, encrypted credentials, snapshots, incremental checkpoints, schedules, monitoring, previews, and schema drift; combined suite is now 54 passed and 0 skipped, with five connector browser states also passing.

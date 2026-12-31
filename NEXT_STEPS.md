@@ -4,8 +4,9 @@ Priorities are ordered by production risk and external dependencies.
 
 ## Completed Local Foundation
 
-- Isolated MariaDB migration/seed and all 48 automated tests.
+- Isolated MariaDB migration/seed and all 54 automated tests.
 - Signed CSRF protection for cookie mutations.
+- Real REST/JSON/CSV and read-only MySQL ingestion with encrypted credentials, validation, pagination, timeouts, snapshots, incremental checkpoints, schema drift, schedules, monitoring, previews, and tenant isolation.
 - Durable workflow jobs with atomic claims, idempotency, cron scheduling, retries, dead letters, stale-lease recovery, cancellation, and per-step execution state.
 - TOTP MFA, recovery codes, email verification, password recovery, and reset-session revocation using a tested local email transport.
 - Live authentication, session, organization/workspace, and two-tenant business acceptance.
@@ -28,11 +29,11 @@ These results apply to the disposable local environment only.
 3. Expand authorization tests for every future router and direct resource lookup.
 4. Enable verified-email enforcement in the production environment after SendGrid acceptance is configured.
 
-## 3. Complete Real Connector Automation
+## 3. Expand Connector and Dataset Coverage
 
-1. Replace the explicit connector-ingestion failure stub with real, constrained providers and secure credential handling.
-2. Add connection validation, bounded timeouts, ingestion checkpoints, refresh history, and actionable monitoring.
-3. Preserve idempotent durable execution and tenant authorization for every connector operation.
+1. Run live PostgreSQL acceptance with a disposable server, then add genuine provider implementations and tests for the remaining database, object-store, sheet, file, and webhook types.
+2. Add retained snapshot pruning and configurable dataset retention policies without destructive migration recovery.
+3. Expand dataset sharing, permissions, lineage, quality scoring, and secure export controls.
 4. Measure ETL memory/time ceilings with large datasets and move long executions to bounded background workers.
 
 ## 4. Prepare Multi-Instance Infrastructure

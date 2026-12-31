@@ -15,13 +15,20 @@
 - Persistent workflow and per-step execution state, deterministic cron schedules, cancellation, manual retry, and organization-scoped job history.
 - Real transactional notification and project-task workflow actions; simulation remains a separate no-action mode.
 - Non-destructive queue migration expanding the disposable schema to 63 tables.
+- Real REST/JSON/CSV and constrained read-only MySQL/PostgreSQL connectors with encrypted credentials, schema discovery, private-network/SSRF controls, pagination, response/row/timeout limits, and safe errors.
+- Durable connector ingestion with idempotency, scheduled refresh, incremental checkpoints, schema-drift detection, failure monitoring, and preserved last-good snapshots.
+- Dataset snapshot versions, persistent rows, tenant-scoped previews, refresh history, schedule controls, and connection monitoring UI.
+- Six connector tests, expanded tenant-denial checks, and five authenticated connector browser states.
+- Non-destructive connector migration expanding the disposable schema to 66 tables.
 
 ### Verified
 
 - TypeScript, ESLint, production build, and dependency audit pass.
 - CSRF rejection/acceptance, token replay rejection, MFA login, recovery-code replay rejection, encrypted/hash-only storage, and reset-session revocation pass against disposable MariaDB.
 - Durable idempotency, cron deduplication, backoff/dead-letter recovery, stale leases, cancellation, real one-time actions, and foreign-tenant execution denial pass against disposable MariaDB.
-- TypeScript, ESLint, production build, and the zero-vulnerability dependency audit pass after durable automation.
+- Live REST pagination, encrypted credentials, incremental snapshots, MariaDB reads/discovery, scheduling, failure history, resource limits, and new-route tenant denial pass; combined suite is 54 passed and 0 skipped.
+- Authenticated connector create/test/refresh/history/preview flows and five desktop/mobile light/dark states pass with zero axe violations, overflow, runtime errors, failed requests, or credential exposure.
+- TypeScript, ESLint, production build, and the zero-vulnerability dependency audit pass after durable automation and connectors.
 - Local baseline, CSRF, identity, and durable-automation commits were created after staged secret scans. GitHub `main` was pushed and independently verified at commit `6502790`.
 
 ## Unreleased — 2026-12-28

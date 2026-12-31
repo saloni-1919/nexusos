@@ -202,7 +202,7 @@ describe.skipIf(!runIntegration).sequential("cross-tenant business module accept
     }, "mutation"))).id;
 
     connectionId = (await success<{ id: string }>(await callTrpc(a, "data.createConnection", {
-      name: "Tenant A data", type: "json", config: {},
+      name: "Tenant A data", type: "json", config: { url: "https://example.com/data.json" },
       organizationId: a.organizationId, workspaceId: a.workspaceId,
     }, "mutation"))).id;
     datasetId = (await success<{ id: string }>(await callTrpc(a, "data.createDataset", {
@@ -346,8 +346,13 @@ describe.skipIf(!runIntegration).sequential("cross-tenant business module accept
     await denied(await callTrpc(b, "finance.postJournalEntry", { id: journalEntryId }, "mutation"));
     await denied(await callTrpc(b, "finance.generateFromPO", { purchaseOrderId, organizationId: b.organizationId }, "mutation"));
     await denied(await callTrpc(b, "data.testConnection", { id: connectionId }, "mutation"));
+    await denied(await callTrpc(b, "data.updateConnection", { id: connectionId, refreshEnabled: true }, "mutation"));
+    await denied(await callTrpc(b, "data.refreshConnection", { id: connectionId, datasetId }, "mutation"));
+    await denied(await callTrpc(b, "data.ingestionHistory", { connectionId }));
     await denied(await callTrpc(b, "data.deleteConnection", { id: connectionId }, "mutation"));
     await denied(await callTrpc(b, "data.getDataset", { id: datasetId }));
+    await denied(await callTrpc(b, "data.datasetPreview", { id: datasetId }));
+    await denied(await callTrpc(b, "data.datasetVersions", { id: datasetId }));
     await denied(await callTrpc(b, "data.updateDataset", { id: datasetId, name: "Tenant B dataset" }, "mutation"));
     await denied(await callTrpc(b, "data.deleteDataset", { id: datasetId }, "mutation"));
 

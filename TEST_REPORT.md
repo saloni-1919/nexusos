@@ -8,8 +8,8 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | --- | --- | --- |
 | TypeScript | PASS | `npm run check` passed for frontend and server projects. |
 | ESLint | PASS | `npm run lint` completed with zero findings. |
-| Combined automated tests | PASS | **48 passed, 0 skipped** across eight files, with live integration enabled. |
-| Test database | PASS | Disposable local MariaDB; reviewed 59-table initial migration plus non-destructive identity and durable-automation migrations applied. Schema now contains 63 tables. No production data used. |
+| Combined automated tests | PASS | **54 passed, 0 skipped** across nine files, with live integration enabled. |
+| Test database | PASS | Disposable local MariaDB; reviewed non-destructive migrations applied through the 66-table connector schema. No production data used. |
 | Production build | PASS | Vite frontend and bundled esbuild server completed successfully. |
 | Standalone deploy artifact | PASS | Copied `dist/` and `package.json` without `node_modules`; server started and all 36 tests passed against it. |
 | Dependency security audit | PASS | `npm audit --audit-level=low`: zero vulnerabilities. |
@@ -17,7 +17,18 @@ Verification timestamp: 2026-12-31 11:25 +0800
 | Authenticated browser matrix | PASS | **72/72 states** with zero axe violations, overflow, clipped controls, console errors, page errors, or failed requests. |
 | Local paced production smoke | PASS (limited scope) | 45/45 HTTP 200 responses in each of three scenarios, no network errors. Not production-scale certification. |
 
-## Automated Tests — 48 Passed
+## Automated Tests — 54 Passed
+
+### External connectors and snapshots — 6 passed
+
+- Public-secret rejection, unsafe SQL identifier rejection, private-address and non-HTTP URL blocking.
+- AES-256-GCM credential storage, credential-free list/preview responses, paginated live REST ingestion, idempotent replay, and durable snapshots.
+- Incremental snapshots, schema drift, checkpoint state, and deterministic scheduled-run deduplication.
+- Live read-only MariaDB ingestion and schema/table/column discovery using disposable data.
+- Failed ingestion history and safe errors without credential disclosure or loss of the last good snapshot.
+- HTTP 5 MiB response and timeout enforcement during connection validation.
+
+PostgreSQL shares the constrained implementation but was not live-tested against a PostgreSQL server. Other advertised provider types remain explicitly unsupported.
 
 ### Durable jobs and workflows — 5 passed
 
@@ -113,6 +124,10 @@ Every state reported zero axe violations, document/body horizontal overflow, cli
 
 The `Overview`, `Users`, `Organizations`, `Audit Logs`, and `System` tabs were each tested at desktop/mobile in light/dark mode. All 20 states reported the same clean result. Non-admin access to `/admin` was separately verified to redirect to the dashboard.
 
+### Connector interaction and responsive states — 5/5 passed
+
+A new disposable account completed visible UI login, encrypted REST connection creation, dataset linking, connection validation, refresh queueing, successful history, and snapshot preview. Empty desktop light/dark plus populated desktop/mobile light/dark states reported zero axe violations, overflow, console errors, page errors, failed requests, or credential exposure.
+
 ### Repairs validated by the final sweeps
 
 - Correct workspace IDs in five creation forms.
@@ -147,9 +162,11 @@ Environment: one local production Node process with disposable MariaDB. These sh
 
 | Test | Status | Reason |
 | --- | --- | --- |
-| SendGrid accepted delivery | BLOCKED | No authorized API credential or verified sender is configured. Current state remains `not_configured`. |
+| SendGrid accepted delivery | BLOCKED | No authorized API credential or verified sender is configured. Local file-transport acceptance is not external delivery. |
 | Production existing-data preservation and restore | NOT RUN | Requires the actual production database, approved backup, and recovery procedure. |
 | Multi-instance SSE delivery | NOT RUN | Current implementation is in-process. |
+| Live PostgreSQL connector acceptance | NOT RUN | Provider code and validation exist, but no disposable PostgreSQL server has been exercised. |
+| Remaining external provider acceptance | NOT IMPLEMENTED | MSSQL, MongoDB, SQLite, Snowflake, BigQuery, Redshift, object stores, Google Sheets, webhooks, XML, Excel, and Parquet still require genuine provider-specific work. |
 | Production-scale load and long soak | NOT RUN | Requires production-like infrastructure and realistic sustained traffic. |
 | Managed pool/failover/HTTPS/disaster recovery | NOT RUN | Requires managed infrastructure and recovery objectives. |
 | External AI model acceptance in browser | NOT RUN | Conversation persistence was tested; no external model invocation was needed for this pass. |
